@@ -1,0 +1,16 @@
+{
+  "name": "mixlane",
+  "version": "0.1.0",
+  "description": "Multi-track clip player: per-track volume, fast mixed export with ffmpeg.",
+  "type": "module",
+  "private": true,
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node src/server/index.js --open",
+    "desktop": "electron electron/main.js",
+    "test": "node --test test/"
+  },
+  "optionalDependencies": {
+    "electron": "^33.0.0"
+  }
+}
