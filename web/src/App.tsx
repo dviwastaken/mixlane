@@ -2,17 +2,16 @@ import { useEffect, useState } from 'react'
 import { Folder, Play } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
-import { getState } from '@/lib/api'
+import { useStore } from '@/store'
 import { parseTimeInput } from '@core/time.js'
 
-type State = Awaited<ReturnType<typeof getState>>
-
 export default function App() {
-  const [state, setState] = useState<State | null>(null)
+  const version = useStore((s) => s.version)
+  const ffmpeg = useStore((s) => s.ffmpeg)
   const [failed, setFailed] = useState(false)
 
   useEffect(() => {
-    getState().then(setState, () => setFailed(true))
+    useStore.getState().loadState().catch(() => setFailed(true))
   }, [])
 
   return (
@@ -28,8 +27,8 @@ export default function App() {
           <span className="text-2xl font-medium">Mixlane</span>
           <span data-testid="state" className="flex items-center gap-2 text-muted-foreground">
             <Folder className="size-4" />
-            {failed ? '–' : state ? `${state.version} · ${parseTimeInput('1:05')}s` : '…'}
-            <i className={`size-2 rounded-full ${state?.ffmpeg.available ? 'bg-led-green' : failed || state ? 'bg-led-red' : 'bg-muted'}`} />
+            {failed ? '–' : version ? `${version} · ${parseTimeInput('1:05')}s` : '…'}
+            <i className={`size-2 rounded-full ${version && ffmpeg.available ? 'bg-led-green' : failed || version ? 'bg-led-red' : 'bg-muted'}`} />
           </span>
         </div>
       </main>

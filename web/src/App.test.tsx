@@ -10,5 +10,5 @@ test('shows the server version once the state call answers', async () => {
   vi.stubGlobal('fetch', fetchMock)
   render(<App />)
   expect(await screen.findByText(/9\.9\.9/)).toBeInTheDocument()
-  expect(fetchMock).toHaveBeenCalledWith('/api/state', { headers: { 'x-mixlane-token': 't0k' } })
+  expect(fetchMock).toHaveBeenCalledWith('/api/state', { method: 'GET', headers: { 'x-mixlane-token': 't0k' }, body: undefined })
 })
