@@ -1,10 +1,11 @@
 import { useEffect } from 'react'
 import { step, toggleFullscreen, toggleLibrary } from '@/app/controller'
 import { player } from '@/player/instance'
+import { useUi } from '@/store/ui'
 import { selectActiveTab, useStore } from '@/store'
 import { chordFromEvent, matchAction } from '@core/keybinds.js'
 
-/** Actions the keyboard can trigger. Export joins when its dialog exists. */
+/** Actions the keyboard can trigger. */
 const ACTIONS: Record<string, (stepS: number) => void> = {
   playPause: () => void player.toggle(),
   seekBack: (s) => player.seek(player.time - s),
@@ -17,6 +18,7 @@ const ACTIONS: Record<string, (stepS: number) => void> = {
   speedUp: () => player.setRate(player.rate + 0.25),
   fullscreen: toggleFullscreen,
   toggleLibrary,
+  openExport: () => useUi.getState().setExportOpen(true),
 }
 const WITHOUT_CLIP = new Set(['toggleLibrary', 'fullscreen'])
 

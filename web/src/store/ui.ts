@@ -27,11 +27,14 @@ export interface Ui {
   /** show the remaining time instead of the total */
   remainingMode: boolean
   fullscreen: boolean
+  /** the export dialog is open */
+  exportOpen: boolean
   setBusy: (v: number | null) => void
   setBanner: (b: Banner | null) => void
   setLibraryOpen: (on: boolean) => void
   toggleRemaining: () => void
   setFullscreen: (on: boolean) => void
+  setExportOpen: (on: boolean) => void
 }
 
 export const useUi = create<Ui>()((set) => ({
@@ -40,6 +43,7 @@ export const useUi = create<Ui>()((set) => ({
   libraryOpen: read('libraryOpen', true),
   remainingMode: true,
   fullscreen: false,
+  exportOpen: false,
   setBusy: (busy) => set({ busy }),
   setBanner: (banner) => set({ banner }),
   setLibraryOpen: (libraryOpen) => {
@@ -48,4 +52,5 @@ export const useUi = create<Ui>()((set) => ({
   },
   toggleRemaining: () => set((s) => ({ remainingMode: !s.remainingMode })),
   setFullscreen: (fullscreen) => set({ fullscreen }),
+  setExportOpen: (exportOpen) => set({ exportOpen }),
 }))

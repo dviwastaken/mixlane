@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { ListEnd, ListStart, Maximize, Minimize, Pause, Play, Repeat, SkipBack, SkipForward, Star } from 'lucide-react'
+import { Download, ListEnd, ListStart, Maximize, Minimize, Pause, Play, Repeat, SkipBack, SkipForward, Star } from 'lucide-react'
 import { setRating, step, toggleFullscreen } from '@/app/controller'
 import { usePlayer } from '@/hooks/use-player'
 import { useT } from '@/i18n'
@@ -27,6 +27,7 @@ export function Desk() {
   const saveSettings = useStore((s) => s.saveSettings)
   const playing = usePlayer((p) => p.playing, ['state'])
   const fullscreen = useUi((s) => s.fullscreen)
+  const setExportOpen = useUi((s) => s.setExportOpen)
   const stepRating = useStore((s) => s.settings?.steps.rating ?? 1)
   const [live, setLive] = useState<number | null>(null)
   const root = useRef<HTMLElement>(null)
@@ -66,11 +67,14 @@ export function Desk() {
       </div>
 
       <div className="desk-master">
+        <div className="flex items-center gap-3">
         <Knob label={t('rating')} value={shown} step={stepRating} disabled={!hasClip} onChange={setLive} onCommit={(v) => { void setRating(v).finally(() => setLive(null)) }} />
         <span className="flex items-center gap-1.5 text-2xl tabular-nums">
           <Star className="size-[18px] fill-led-amber text-led-amber" />
           {shown}
         </span>
+        </div>
+        <Key light tip={t('export')} disabled={!hasClip} onClick={() => setExportOpen(true)}><Download /></Key>
       </div>
     </section>
   )

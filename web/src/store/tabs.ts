@@ -17,6 +17,8 @@ export interface Tab {
   rating: number
   /** H.264 preview built for a codec the browser cannot decode */
   proxy: ProxyResult | null
+  /** last output path typed in the export dialog, kept while the tab lives */
+  exportPath: string | null
 }
 
 export const baseName = (p: string) => p.split(/[\\/]/).pop() ?? p
@@ -34,6 +36,7 @@ export const emptyTab = (id: number, path: string | null = null): Tab => ({
   markOut: null,
   rating: 0,
   proxy: null,
+  exportPath: null,
 })
 
 /** Reset a tab for a freshly opened clip (keeps the id and the slot in the strip). */

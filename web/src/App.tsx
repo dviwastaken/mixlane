@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { initController } from '@/app/controller'
 import { useShortcuts } from '@/app/useShortcuts'
 import { Desk } from '@/components/mx/Desk'
+import { ExportDialog } from '@/components/mx/export/ExportDialog'
 import { LibraryPane } from '@/components/mx/LibraryPane'
 import { Splitter } from '@/components/mx/Splitter'
 import { Stage } from '@/components/mx/Stage'
@@ -81,6 +82,7 @@ export default function App() {
           </div>
         </div>
       </div>
+      <ExportDialog />
       <Toaster position="bottom-center" />
     </TooltipProvider>
   )
