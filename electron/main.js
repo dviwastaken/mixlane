@@ -2,13 +2,18 @@ import { app, BrowserWindow, shell } from 'electron';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { startServer } from '../src/server/index.js';
+import { filesFromArgv } from './launch-files.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
-if (!app.requestSingleInstanceLock()) app.quit();
+const gotLock = app.requestSingleInstanceLock();
+if (!gotLock) app.quit();
 
 let server;
 let win;
+const launchFiles = filesFromArgv(process.argv.slice(1));
+
+const send = (files) => files.forEach((f) => win?.webContents.send('open-file', f));
 
 async function createWindow() {
   server = await startServer({ port: 0 });
@@ -30,14 +35,16 @@ async function createWindow() {
     if (!url.startsWith(server.url)) e.preventDefault();
   });
   await win.loadURL(server.url);
+  send(launchFiles); // the preload keeps them until the page asks
 }
 
-app.whenReady().then(createWindow);
-app.on('second-instance', () => {
-  if (win) {
-    if (win.isMinimized()) win.restore();
-    win.focus();
-  }
+app.whenReady().then(() => gotLock && createWindow());
+// A second launch (another "Open with Mixlane") hands its files to the window that is already open.
+app.on('second-instance', (_e, argv, cwd) => {
+  if (!win) return;
+  if (win.isMinimized()) win.restore();
+  win.focus();
+  send(filesFromArgv(argv.slice(1), cwd));
 });
 app.on('window-all-closed', async () => {
   await server?.close();

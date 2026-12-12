@@ -4,7 +4,7 @@ import { useStore } from '@/store'
 import { useUi } from '@/store/ui'
 import { setLang } from '@/i18n'
 import type { Clip, Media } from '@/lib/types'
-import { activate, addRoot, closeTab, deleteClip, newEmptyTab, openPath, removeRoot, revealClip, setRating, step } from './controller'
+import { activate, addRoot, bindNativeFiles, closeTab, deleteClip, newEmptyTab, openPath, removeRoot, revealClip, setRating, step } from './controller'
 
 vi.mock('sonner', () => ({ toast: vi.fn() }))
 
@@ -304,4 +304,58 @@ describe('first load', () => {
   function clip(name: string): Clip {
     return { path: `C:/c/${name}`, name, root: 'C:/c', folder: '', size: 1, mtimeMs: 1, rating: 0 }
   }
+})
+
+describe('files from the desktop shell', () => {
+  afterEach(() => { delete (window as unknown as { mixlaneNative?: unknown }).mixlaneNative })
+
+  const install = () => {
+    let cb: ((p: string) => void) | null = null
+    ;(window as unknown as { mixlaneNative: unknown }).mixlaneNative = { onOpenFile: (f: (p: string) => void) => { cb = f } }
+    bindNativeFiles()
+    return (p: string) => cb!(p)
+  }
+
+  it('a browser has no bridge and nothing happens', () => {
+    expect(() => bindNativeFiles()).not.toThrow()
+  })
+
+  it('a file the app is asked to open lands in the empty first tab', async () => {
+    useStore.getState().addTab()
+    const open = install()
+    open('C:/clips/a.mkv')
+    await vi.waitFor(() => expect(player.load).toHaveBeenCalledTimes(1))
+    expect(tabs()).toHaveLength(1)
+    expect(tabs()[0]).toMatchObject({ name: 'a.mkv', path: 'C:/clips/a.mkv' })
+  })
+
+  it('several files at once each get a tab, in order, and none replaces another', async () => {
+    useStore.getState().addTab()
+    const open = install()
+    open('C:/clips/a.mkv')
+    open('C:/clips/b.mkv')
+    open('C:/clips/c.mkv')
+    await vi.waitFor(() => expect(player.load).toHaveBeenCalledTimes(3))
+    expect(tabs().map((t) => t.name)).toEqual(['a.mkv', 'b.mkv', 'c.mkv'])
+    expect(useStore.getState().activeId).toBe(tabs()[2].id)
+  })
+
+  it('with a clip already open, the new file opens beside it', async () => {
+    await openPath('C:/clips/old.mkv')
+    const open = install()
+    open('C:/clips/new.mkv')
+    await vi.waitFor(() => expect(tabs()).toHaveLength(2))
+    expect(tabs().map((t) => t.name)).toEqual(['old.mkv', 'new.mkv'])
+  })
+
+  it('a file the server refuses shows the error and the next one still opens', async () => {
+    useStore.getState().addTab()
+    const open = install()
+    routes['POST /api/open'] = (b) => (String(b.path).endsWith('bad.mkv') ? err(400, 'not-a-video') : media(String(b.path), 3))
+    open('C:/clips/bad.mkv')
+    open('C:/clips/good.mkv')
+    await vi.waitFor(() => expect(tabs().some((t) => t.name === 'good.mkv')).toBe(true))
+    expect(toast).toHaveBeenCalled()
+    expect(tabs().some((t) => t.name === 'bad.mkv')).toBe(false)
+  })
 })

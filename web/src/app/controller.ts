@@ -6,6 +6,7 @@ import { toast } from 'sonner'
 import { ApiError, cacheUrl, get, mediaUrl, post, watchJob, type JobWatch } from '@/lib/api'
 import type { Clip, Media, ProxyResult, TracksResult } from '@/lib/types'
 import { errorText, setLang, t } from '@/i18n'
+import { native } from '@/lib/native'
 import { player } from '@/player/instance'
 import { snapshotMix } from '@/player/snapshot'
 import { selectActiveTab, useStore } from '@/store'
@@ -232,13 +233,25 @@ export async function openFiles() {
 
 /** Dropped files: the desktop shell resolves real paths, a browser can only match library clips by name and size. */
 export async function dropFiles(files: File[]) {
-  const native = (window as unknown as { mixlaneNative?: { pathForFile?: (f: File) => string } }).mixlaneNative
   for (const f of files) {
-    const real = native?.pathForFile?.(f)
+    const real = native()?.pathForFile?.(f)
     const hit = real ? { path: real } : store().clips.find((c) => c.name === f.name && c.size === f.size)
     if (hit) await openPath(hit.path, { newTab: true })
     else toast(t('dropMiss'))
   }
+}
+
+/**
+ * Files the desktop app is asked to open (double click, "Open with Mixlane", a second launch). They open one after
+ * another: the first fills an empty tab, the rest get their own, however fast they arrive.
+ */
+export function bindNativeFiles() {
+  const n = native()
+  if (!n?.onOpenFile) return
+  let chain: Promise<void> = Promise.resolve()
+  n.onOpenFile((path) => {
+    chain = chain.then(() => openPath(path, { newTab: !!activeTab()?.media }))
+  })
 }
 
 export async function installFfmpeg() {
@@ -312,6 +325,7 @@ export async function initController() {
     if (store().settings) store().refreshLibrary().catch(() => {})
   })
   await loadInitial()
+  bindNativeFiles()
 }
 
 // Handy in devtools and for end-to-end checks.

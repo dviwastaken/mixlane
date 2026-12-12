@@ -15,13 +15,16 @@ each with its own volume, then export a mixed copy that fits a size limit.
   - *Keep video*: copy the video stream untouched, only the audio is mixed
   - progress and cancel, hardware encoders when present (NVENC / QSV / AMF), loudness normalisation,
     muted tracks skipped, result copied to the clipboard as a file
+- **Open from Explorer** (installed app): a desktop shortcut, and *Open with Mixlane* on the right-click menu of video
+  files (mp4, m4v, mkv, avi, wmv, mov, webm, mpg, mpeg, ts, m2ts). It does not change your default player. Opening a
+  second file while Mixlane is running adds a tab to the open window. On Windows 11 the entry is under *Show more options*.
 - **Playback fix**: a codec the browser cannot decode (HEVC/AV1) gets a 720p H.264 preview in one click.
 - **Shortcuts** you can rebind (12 actions), mouse-wheel steps on sliders, English and Turkish.
 
 ## Install
 
 Download `Mixlane-Setup-<version>.exe` from the [Releases](https://github.com/dviwastaken/mixlane/releases) page and run it.
-It installs for the current user, no administrator rights needed. The installer is not code-signed, so Windows
+It installs for the current user, no administrator rights needed, and adds a desktop shortcut and the right-click entry. The installer is not code-signed, so Windows
 SmartScreen may ask you to confirm (More info, then Run anyway). Mixlane needs ffmpeg; if it is missing the app
 offers to install it with winget.
 
@@ -32,7 +35,8 @@ internet-origin mark and SmartScreen stays quiet:
 gh release download v1.0.0 -R dviwastaken/mixlane -p "*.exe"
 ```
 
-To build the installer yourself: `npm run dist:win` (output in `release/`).
+To build the installer yourself: `npm run dist:win` (output in `release/`). The app icon is drawn by
+`npm run icon` into `build/icon.png`; the right-click entries are in `build/installer.nsh`.
 
 ## Run
 
