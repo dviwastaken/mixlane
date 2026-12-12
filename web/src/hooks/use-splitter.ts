@@ -42,9 +42,10 @@ export function useSplitter(o: SplitterOptions) {
     persist(id, next)
   }, [])
 
-  // the window can shrink under a saved size
+  // the window can be smaller than when the size was saved (checked once the layout exists, and on every resize)
   useEffect(() => {
     const on = () => setSize((s) => Math.min(s, Math.max(opts.current.min, opts.current.max())))
+    on()
     window.addEventListener('resize', on)
     return () => window.removeEventListener('resize', on)
   }, [])

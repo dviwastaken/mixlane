@@ -82,11 +82,13 @@ describe('tools', () => {
 
   it('the rating slider hides clips below the minimum', async () => {
     view()
-    const slider = screen.getByRole('slider', { name: 'Rating' })
+    fireEvent.click(screen.getByRole('button', { name: 'Rating ≥ 0' }))
+    const slider = await screen.findByRole('slider', { name: 'Rating ≥' })
     slider.focus()
     for (let i = 0; i < 5; i++) fireEvent.keyDown(slider, { key: 'ArrowRight' })
     await waitFor(() => expect(useStore.getState().view.minRating).toBe(5))
     expect(names()).toEqual(['a.mp4'])
+    expect(screen.getByRole('button', { name: 'Rating ≥ 5' })).toHaveAttribute('aria-pressed', 'true')
   })
 
   it('lists the folders and removes one', () => {
@@ -96,6 +98,21 @@ describe('tools', () => {
     expect(controller.removeRoot).toHaveBeenCalledWith('D:/OBS')
     fireEvent.click(screen.getByRole('button', { name: 'Add folder' }))
     expect(controller.addRoot).toHaveBeenCalled()
+  })
+
+  it('filters that hide everything come with a way to clear them', () => {
+    view()
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search' }), { target: { value: 'zzz' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }))
+    expect(useStore.getState().view).toMatchObject({ text: '', minRating: 0 })
+    expect(names()).toHaveLength(3)
+  })
+
+  it('a folder without clips offers to add another instead of blaming a filter', () => {
+    useStore.setState({ clips: [] })
+    view()
+    expect(screen.queryByRole('button', { name: 'Clear filters' })).toBeNull()
+    expect(screen.getAllByRole('button', { name: 'Add folder' }).length).toBeGreaterThan(1)
   })
 
   it('with no folder yet the empty list offers to add one', () => {

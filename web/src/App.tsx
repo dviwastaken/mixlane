@@ -12,6 +12,7 @@ import { TopBar } from '@/components/mx/TopBar'
 import { Toaster } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { usePlayer } from '@/hooks/use-player'
+import { useMedia, NARROW_QUERY } from '@/hooks/use-media'
 import { useSplitter } from '@/hooks/use-splitter'
 import { useT } from '@/i18n'
 import { cn } from '@/lib/utils'
@@ -28,6 +29,7 @@ export default function App() {
   const setLibraryOpen = useUi((s) => s.setLibraryOpen)
   const fullscreen = useUi((s) => s.fullscreen)
   const playing = usePlayer((p) => p.playing, ['state'])
+  const narrow = useMedia(NARROW_QUERY)
   const [idle, setIdle] = useState(false)
 
   useShortcuts()
@@ -41,9 +43,17 @@ export default function App() {
   })
   const desk = useSplitter({
     id: 'deskh', def: DESK.def, min: DESK.min, axis: 'y',
-    max: () => Math.round((main.current?.clientHeight ?? 800) * 0.6),
+    // a short window keeps more of the picture: 40 % instead of 60 %
+    max: () => { const h = main.current?.clientHeight ?? 800; return Math.round(h * (h < 600 ? 0.4 : 0.6)) },
     fromPointer: (e) => (main.current?.getBoundingClientRect().bottom ?? 0) - e.clientY - 3,
   })
+
+  useEffect(() => {
+    if (!narrow || !libraryOpen) return
+    const on = (e: KeyboardEvent) => e.key === 'Escape' && !document.querySelector('[role="dialog"]') && useUi.setState({ libraryOpen: false })
+    window.addEventListener('keydown', on)
+    return () => window.removeEventListener('keydown', on)
+  }, [narrow, libraryOpen])
 
   // fullscreen: the dock hides after 2.5 s without the pointer moving while playing
   useEffect(() => {
@@ -66,12 +76,15 @@ export default function App() {
     <TooltipProvider delayDuration={500}>
       <div className="flex h-full flex-col">
         <div className={cn(fullscreen && 'hidden')}><TopBar /></div>
-        <div ref={work} className="flex min-h-0 flex-1">
-          {libraryOpen && !fullscreen && (
+        <div ref={work} className="relative flex min-h-0 flex-1">
+          {libraryOpen && !fullscreen && !narrow && (
             <>
               <div style={{ width: lib.size }} className="flex-none overflow-hidden"><LibraryPane /></div>
               <Splitter axis="x" split={lib} label={t('library')} />
             </>
+          )}
+          {libraryOpen && !fullscreen && narrow && (
+            <div style={{ width: Math.min(lib.size, 320) }} className="absolute inset-y-0 left-0 z-30 max-w-[85%] overflow-hidden border-r border-black shadow-[8px_0_24px_#000a]"><LibraryPane /></div>
           )}
           <div ref={main} className={cn('mx-main relative flex min-w-0 flex-1 flex-col', fullscreen && 'fs', idle && 'idle')}>
             <div className="mx-stage relative min-h-0 flex-1"><Stage /></div>

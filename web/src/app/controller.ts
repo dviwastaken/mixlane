@@ -11,6 +11,7 @@ import { snapshotMix } from '@/player/snapshot'
 import { selectActiveTab, useStore } from '@/store'
 import { visibleList } from '@/store/library'
 import { useUi } from '@/store/ui'
+import { isNarrow } from '@/hooks/use-media'
 import { nextAfterEnd, neighbour } from '@core/playlist.js'
 
 const store = () => useStore.getState()
@@ -94,6 +95,7 @@ async function loadTab(tabId: number, { forceTracks = false } = {}) {
 }
 
 export async function openPath(path: string, { newTab = false } = {}) {
+  if (isNarrow()) useUi.setState({ libraryOpen: false }) // the floating library gets out of the way (not remembered)
   const active = activeTab()
   let id: number
   if (newTab || !active) {
@@ -276,6 +278,20 @@ export function bindLanguage() {
 
 let started = false
 
+/** Load settings and the library. Fails visibly: a banner offers a retry instead of an empty window. */
+export async function loadInitial() {
+  try {
+    const state = await store().loadState()
+    setLang(state.settings.language)
+    if (ui().banner?.kind === 'offline') ui().setBanner(null)
+    syncFfmpegBanner()
+    if (store().tabs.length === 0) store().addTab()
+    await store().refreshLibrary()
+  } catch {
+    ui().setBanner({ kind: 'offline' })
+  }
+}
+
 /** Wire the player and the window to the stores and load the first state. Safe to call twice. */
 export async function initController() {
   if (started) return
@@ -295,15 +311,7 @@ export async function initController() {
   window.addEventListener('focus', () => {
     if (store().settings) store().refreshLibrary().catch(() => {})
   })
-  try {
-    const state = await store().loadState()
-    setLang(state.settings.language)
-    syncFfmpegBanner()
-    store().addTab()
-    await store().refreshLibrary()
-  } catch (e) {
-    fail(e)
-  }
+  await loadInitial()
 }
 
 // Handy in devtools and for end-to-end checks.

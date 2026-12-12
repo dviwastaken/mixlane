@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 
-export type Banner = { kind: 'codec' } | { kind: 'ffmpeg' } | { kind: 'installing' } | { kind: 'install-failed' }
+export type Banner = { kind: 'offline' } | { kind: 'codec' } | { kind: 'ffmpeg' } | { kind: 'installing' } | { kind: 'install-failed' }
 
 const read = <T,>(key: string, d: T): T => {
   try {
@@ -43,7 +43,7 @@ export interface Ui {
 export const useUi = create<Ui>()((set) => ({
   busy: null,
   banner: null,
-  libraryOpen: read('libraryOpen', true),
+  libraryOpen: read('libraryOpen', !window.matchMedia?.('(max-width: 899px)').matches),
   remainingMode: true,
   fullscreen: false,
   exportOpen: false,

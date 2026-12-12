@@ -121,7 +121,7 @@ function ExportBody() {
 
   return (
     <Dialog open onOpenChange={(o) => !o && void close()}>
-      <DialogContent className="max-w-md gap-4" aria-describedby={undefined} onOpenAutoFocus={focusDialog}>
+      <DialogContent className="max-h-[90vh] max-w-md gap-4 overflow-y-auto" aria-describedby={undefined} onOpenAutoFocus={focusDialog}>
       <DialogHeader>
         <DialogTitle className="flex items-center gap-2"><Download className="size-5" />{t('expTitle')}</DialogTitle>
       </DialogHeader>
@@ -197,7 +197,7 @@ function ExportBody() {
       </div>
 
       {error && (
-        <div role="alert" className="flex flex-col gap-2 text-destructive">
+        <div role="alert" className="flex flex-col gap-2 text-danger">
           <span>{error.text}</span>
           {error.detail && (
             <Collapsible>

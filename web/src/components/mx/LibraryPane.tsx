@@ -1,11 +1,10 @@
 import { useState } from 'react'
-import { ExternalLink, FolderPlus, FolderSearch, Plus, SearchX, Star, Trash2 } from 'lucide-react'
+import { ExternalLink, FilterX, FolderPlus, FolderSearch, Plus, SearchX, Star, Trash2 } from 'lucide-react'
 import { addRoot, deleteClip, openPath, revealClip } from '@/app/controller'
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from '@/components/ui/context-menu'
-import { buttonVariants } from '@/components/ui/button'
 import { useT } from '@/i18n'
 import type { Clip } from '@/lib/types'
 import { cn } from '@/lib/utils'
@@ -62,7 +61,8 @@ export function LibraryPane() {
   const t = useT()
   const groups = useVisibleGroups()
   const current = useStore((s) => selectActiveTab(s)?.path)
-  const noRoots = useStore((s) => (s.settings?.roots.length ?? 0) === 0)
+  const hasClips = useStore((s) => s.clips.length > 0)
+  const setView = useStore((s) => s.setView)
   const [pending, setPending] = useState<Clip | null>(null)
 
   return (
@@ -78,8 +78,15 @@ export function LibraryPane() {
           </section>
         ))}
         {groups.length === 0 && (
-          <div className="grid h-40 place-items-center text-muted-foreground">
-            {noRoots ? <Key tip={t('addFolder')} onClick={() => void addRoot()}><FolderPlus /></Key> : <SearchX className="size-8 opacity-60" />}
+          <div className="grid h-40 place-items-center">
+            {hasClips ? (
+              <div className="flex flex-col items-center gap-3 text-muted-foreground">
+                <SearchX className="size-8 opacity-60" />
+                <Key size="sm" tip={t('clearFilters')} onClick={() => setView({ text: '', minRating: 0 })}><FilterX /></Key>
+              </div>
+            ) : (
+              <Key tip={t('addFolder')} onClick={() => void addRoot()}><FolderPlus /></Key>
+            )}
           </div>
         )}
       </div>
@@ -92,7 +99,7 @@ export function LibraryPane() {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>{t('cancel')}</AlertDialogCancel>
-            <AlertDialogAction className={buttonVariants({ variant: 'destructive' })} onClick={() => pending && void deleteClip(pending)}>
+            <AlertDialogAction className="bg-danger-solid text-white hover:bg-danger-solid/90" onClick={() => pending && void deleteClip(pending)}>
               {t('delete')}
             </AlertDialogAction>
           </AlertDialogFooter>

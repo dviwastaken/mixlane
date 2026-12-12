@@ -26,7 +26,7 @@ export const en = {
   'err_same-file': 'Output cannot be the source file.', 'err_bad-output': 'Output folder is not valid.',
   'err_encoder-unavailable': 'Encoder not available.', 'err_ffmpeg-missing': 'ffmpeg not found.',
   'err_ffmpeg-failed': 'ffmpeg failed.', 'err_no-output': 'ffmpeg produced no file.', 'err_no-video': 'No video stream.',
-  err_generic: 'Something went wrong.', details: 'Details', err_time: 'Use SS, MM:SS or HH:MM:SS.',
+  err_generic: 'Something went wrong.', offline: 'Cannot reach Mixlane', clearFilters: 'Clear filters', details: 'Details', err_time: 'Use SS, MM:SS or HH:MM:SS.',
   // settings
   setTitle: 'Settings', language: 'Language', keys: 'Shortcuts', pressKeys: 'Press keys…', clickChange: 'Click to change',
   badKey: 'That shortcut can’t be used.', usedBy: 'Already used by', steps: 'Wheel steps', stepVolume: 'Volume',
@@ -62,7 +62,7 @@ export const tr: Record<keyof typeof en, string> = {
   'err_same-file': 'Çıktı kaynak dosya olamaz.', 'err_bad-output': 'Çıktı klasörü geçerli değil.',
   'err_encoder-unavailable': 'Kodlayıcı kullanılamıyor.', 'err_ffmpeg-missing': 'ffmpeg bulunamadı.',
   'err_ffmpeg-failed': 'ffmpeg başarısız oldu.', 'err_no-output': 'ffmpeg dosya üretmedi.', 'err_no-video': 'Video akışı yok.',
-  err_generic: 'Bir şeyler ters gitti.', details: 'Ayrıntılar', err_time: 'SS, DD:SS ya da SA:DD:SS kullanın.',
+  err_generic: 'Bir şeyler ters gitti.', offline: 'Mixlane’a ulaşılamıyor', clearFilters: 'Filtreleri temizle', details: 'Ayrıntılar', err_time: 'SS, DD:SS ya da SA:DD:SS kullanın.',
   setTitle: 'Ayarlar', language: 'Dil', keys: 'Kısayollar', pressKeys: 'Tuşlara basın…', clickChange: 'Değiştirmek için tıklayın',
   badKey: 'Bu kısayol kullanılamaz.', usedBy: 'Zaten kullanılıyor:', steps: 'Tekerlek adımı', stepVolume: 'Ses',
   stepRating: 'Puan', stepProgress: 'Atlama (sn)', wheel: 'Kaydırıcılarda fare tekerleği', reset: 'Sıfırla',

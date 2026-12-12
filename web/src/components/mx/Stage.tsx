@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { FolderOpen, X } from 'lucide-react'
-import { buildProxy, cancelBusy, dropFiles, installFfmpeg, openFiles, openPath, toggleFullscreen } from '@/app/controller'
+import { buildProxy, cancelBusy, dropFiles, installFfmpeg, loadInitial, openFiles, openPath, toggleFullscreen } from '@/app/controller'
 import { useT } from '@/i18n'
 import { baseName } from '@/store/tabs'
 import { player, videoElement } from '@/player/instance'
@@ -14,7 +14,8 @@ function Banner() {
   const banner = useUi((s) => s.banner)
   if (!banner) return null
   const [text, action, run] =
-    banner.kind === 'codec' ? [t('codecBanner'), t('proxyBtn'), buildProxy]
+    banner.kind === 'offline' ? [t('offline'), t('retry'), loadInitial]
+    : banner.kind === 'codec' ? [t('codecBanner'), t('proxyBtn'), buildProxy]
     : banner.kind === 'ffmpeg' ? [t('noFfmpeg'), t('install'), installFfmpeg]
     : banner.kind === 'install-failed' ? [t('noFfmpeg'), t('retry'), installFfmpeg]
     : [t('installing'), null, null]

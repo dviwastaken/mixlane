@@ -1,6 +1,7 @@
 import { useRef } from 'react'
 import { ArrowDown, ArrowDownAZ, ArrowUp, Clock, FolderPlus, Search, Star, X } from 'lucide-react'
 import { addRoot, removeRoot } from '@/app/controller'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Slider } from '@/components/ui/slider'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useWheelStep } from '@/hooks/use-wheel-step'
@@ -40,7 +41,7 @@ export function LibraryTools() {
         />
       </label>
 
-      <div className="flex items-center gap-1.5">
+      <div className="flex flex-wrap items-center gap-1.5">
         {SORTS.map(({ key, icon: Icon, label }) => (
           <Key key={key} size="sm" tip={t(label)} on={view.sort === key} onClick={() => setView({ sort: key })}>
             <Icon />
@@ -49,12 +50,21 @@ export function LibraryTools() {
         <Key size="sm" tip={t('order')} onClick={() => setView({ dir: view.dir === 1 ? -1 : 1 })}>
           {view.dir === 1 ? <ArrowUp /> : <ArrowDown />}
         </Key>
-      </div>
-
-      <div ref={rating} className="flex items-center gap-2 px-1 text-muted-foreground">
-        <Star className="size-4 flex-none fill-led-amber text-led-amber" />
-        <Slider min={0} max={10} step={1} value={[view.minRating]} onValueChange={([v]) => setView({ minRating: v })} aria-label={t('rating')} />
-        <output className="w-3 text-right tabular-nums">{view.minRating}</output>
+        <Popover>
+          <PopoverTrigger asChild>
+            <Key size="sm" tip={`${t('rating')} ≥ ${view.minRating}`} on={view.minRating > 0} className="ml-auto">
+              <Star className={view.minRating > 0 ? 'fill-led-amber text-led-amber' : ''} />
+              {view.minRating > 0 && <span className="tabular-nums">{view.minRating}</span>}
+            </Key>
+          </PopoverTrigger>
+          <PopoverContent side="bottom" align="end" className="w-52 px-3.5 py-3">
+            <div ref={rating} className="flex items-center gap-2.5">
+              <Star className="size-4 flex-none fill-led-amber text-led-amber" />
+              <Slider min={0} max={10} step={1} value={[view.minRating]} onValueChange={([v]) => setView({ minRating: v })} aria-label={`${t('rating')} ≥`} />
+              <output className="w-4 text-right tabular-nums">{view.minRating}</output>
+            </div>
+          </PopoverContent>
+        </Popover>
       </div>
 
       <div className="flex flex-wrap gap-1.5">

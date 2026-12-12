@@ -126,7 +126,7 @@ function Body() {
             </div>
           ))}
         </div>
-        <div role="alert" className="min-h-5 text-destructive">{message}</div>
+        <div role="alert" className="min-h-5 text-danger">{message}</div>
 
         <DialogFooter>
           <Button variant="secondary" onClick={() => { setMessage(''); setCapturing(null); void save({ bindings: { ...DEFAULT_BINDINGS } }) }}>

@@ -280,3 +280,28 @@ describe('language', () => {
     expect(t('library')).toBe('Library')
   })
 })
+
+describe('first load', () => {
+  it('when the server cannot be reached a banner offers a retry, and retrying recovers', async () => {
+    const { loadInitial } = await import('./controller')
+    routes['GET /api/library'] = () => ({ roots: ['C:/c'], clips: [clip('a.mkv')] })
+    const good = routes['GET /api/state']
+    routes['GET /api/state'] = () => err(500, 'internal')
+    await loadInitial()
+    expect(useUi.getState().banner).toEqual({ kind: 'offline' })
+    expect(tabs()).toHaveLength(0)
+
+    routes['GET /api/state'] = good
+    await loadInitial()
+    expect(useUi.getState().banner).toBeNull()
+    expect(tabs()).toHaveLength(1)
+    expect(useStore.getState().clips.map((c) => c.name)).toEqual(['a.mkv'])
+
+    await loadInitial() // a second retry does not add another tab
+    expect(tabs()).toHaveLength(1)
+  })
+
+  function clip(name: string): Clip {
+    return { path: `C:/c/${name}`, name, root: 'C:/c', folder: '', size: 1, mtimeMs: 1, rating: 0 }
+  }
+})

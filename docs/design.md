@@ -14,11 +14,12 @@ Her kontrolün fiziksel bir karşılığı var: fader, tuş, düğme. Renk yaln�
 | Graphite | `#1f2326` | zemin (kasa) |
 | Well | `#14171a` | çukur: arama kutusu, mikser yuvası, seçili satır |
 | Silkscreen | `#cdd2c9` | metin |
-| Dim | `#8f9892` | ikincil metin (≈5:1 kontrast) |
+| Dim | `#929b95` | ikincil metin (en az 4,6:1; her yüzeyde testli) |
 | Cap | `#dedfd6` | fader kapağı, aktif sekme, ana düğme, odak halkası, dışa aktar |
 | Edge | `#333b40` | kenarlıklar |
 
 Sinyal (yalnızca ölçer, sessize alma, solo, klip uyarısı): yeşil `#5fd068`, kehribar `#f0b43c`, kırmızı `#ee4d3e`.
+Hata metni için açık kırmızı `#ff7a6c`, beyaz yazılı düğme için koyu kırmızı `#c93a2e` (kontrast `src/design/contrast.test.ts` ile korunur).
 Kanal bandı (sıra ile atanır): gül `#e27d9b`, turkuaz `#46b5a5`, menekşe `#8b93f2`, taş `#c9c3b0`, gök `#5fb4e6`, erik `#b46fc2`.
 Terracotta, krem zemin ve tek parlak vurgu bilerek yok.
 
@@ -62,6 +63,12 @@ Yalnızca eyleme yanıt: tuş basma, fader sürükleme, ölçer (veri). Sayfa gi
 
 tuş 6, fader kapağı 4, etiket bandı 3, çukur 8, düğme tam yuvarlak. Tek yarıçap her yerde değil.
 
+## Pencere boyutu
+
+- 900 px altı "dar": kitaplık sütun olmaz, videonun üstünde yüzer; klip seçilince ya da Escape ile kapanır. İlk açılışta kapalı.
+- Dar pencerede masanın yan blokları küçülür (176 / 130 px), şerit 96 px; 720 px'te 3 kanal sığar, 6 kanal kompakt kipte sığar.
+- 600 px'ten kısa pencerede masa en çok %40 (yoksa %60): video kısılmaz.
+
 ## Gözden geçirmede değişenler
 
 1. Kehribar sekme çizgisi ve kitaplık seçimi "tek vurgu rengi" alışkanlığıydı → Cap krem ve Well çukuruna çevrildi. Kehribar yalnızca sinyal.
@@ -90,3 +97,11 @@ tuş 6, fader kapağı 4, etiket bandı 3, çukur 8, düğme tam yuvarlak. Tek y
 | Özel (shadcn'de yok) | puan düğmesi, LED ölçer, zaman çizelgesi işaretleri |
 
 Kullanılmayacaklar: `card` ve benzeri kutu yığınları.
+
+## Faz 8 öz eleştirisi (ekran görüntüleri 1280, 900, 720 px)
+
+1. 720 px'te kitaplık sütunu masayı sağdan kesiyordu → dar kipte yüzer kitaplık, küçülen masa blokları.
+2. Kitaplık üstünde dört sıra araç (arama, sıralama, puan kaydırıcısı, klasörler) sessiz değildi → asgari puan bir yıldız tuşunun açılır penceresine taşındı, üç sıra kaldı.
+3. Kompakt kipte 6 kanalda fader kapağı alttaki LED'i örtüyordu → kapak 20 px.
+4. İkincil metin `bg-key` üstünde 4,44:1, hata metni kartta 3,9:1 idi → palet ayarı + test.
+5. Boş ve hata durumları: filtre her şeyi gizlerse "filtreleri temizle", klasörde klip yoksa "klasör ekle", sunucuya ulaşılamazsa "yeniden dene" afişi.
