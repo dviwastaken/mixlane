@@ -25,6 +25,13 @@ It installs for the current user, no administrator rights needed. The installer 
 SmartScreen may ask you to confirm (More info, then Run anyway). Mixlane needs ffmpeg; if it is missing the app
 offers to install it with winget.
 
+If you only install it on your own machines, fetch it with the GitHub CLI instead of a browser; the file then carries no
+internet-origin mark and SmartScreen stays quiet:
+
+```powershell
+gh release download v1.0.0 -R dviwastaken/mixlane -p "*.exe"
+```
+
 To build the installer yourself: `npm run dist:win` (output in `release/`).
 
 ## Run
