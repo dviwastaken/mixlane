@@ -126,3 +126,17 @@ describe('MixPlayer mixing', () => {
     expect(player.rate).toBe(0.25)
   })
 })
+
+describe('MixPlayer mix event', () => {
+  it('fires when volume, mute or solo change, so the mixer can follow', async () => {
+    await loadMulti()
+    let n = 0
+    const off = player.on('mix', () => n++)
+    player.setVolume(0, 1.2)
+    player.setMuted(1, true)
+    player.setSolo(2, true)
+    off()
+    player.setVolume(0, 1)
+    expect(n).toBe(3)
+  })
+})

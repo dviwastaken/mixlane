@@ -13,7 +13,7 @@ const SYNC_MS = 200
 const DRIFT_S = 0.15
 
 export type PlayerMode = 'none' | 'single' | 'multi'
-export type PlayerEventType = 'time' | 'state' | 'rate' | 'loaded' | 'videoerror' | 'trackerror' | 'ended'
+export type PlayerEventType = 'time' | 'state' | 'rate' | 'mix' | 'loaded' | 'videoerror' | 'trackerror' | 'ended'
 
 export interface LoadOptions {
   media: Media
@@ -207,16 +207,19 @@ export class MixPlayer extends EventTarget {
   setVolume(i: number, v: number) {
     this.vols[i] = clampVolume(v)
     this.#applyGains()
+    this.#emit('mix')
   }
 
   setMuted(i: number, on: boolean) {
     this.muted[i] = on
     this.#applyGains()
+    this.#emit('mix')
   }
 
   setSolo(i: number, on: boolean) {
     this.solo[i] = on
     this.#applyGains()
+    this.#emit('mix')
   }
 
   /** 0..1 peak level of a track, for the meters. */

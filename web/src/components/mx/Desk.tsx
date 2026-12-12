@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ListEnd, ListStart, Maximize, Minimize, Pause, Play, Repeat, SkipBack, SkipForward, Star } from 'lucide-react'
 import { setRating, step, toggleFullscreen } from '@/app/controller'
 import { usePlayer } from '@/hooks/use-player'
@@ -9,8 +9,12 @@ import { useUi } from '@/store/ui'
 import { cycleAutoplay } from '@core/playlist.js'
 import type { AutoplayMode } from '@/lib/types'
 import { Key } from './Key'
+import { Mixer } from './mixer/Mixer'
 import { Knob } from './Knob'
 import { SpeedPopover } from './SpeedPopover'
+
+/** Below this height the desk cannot fit vertical faders: switch to one horizontal row per channel. */
+export const COMPACT_BELOW = 232
 
 const AUTO_ICON = { off: Repeat, forward: ListEnd, backward: ListStart } as const
 
@@ -25,12 +29,22 @@ export function Desk() {
   const fullscreen = useUi((s) => s.fullscreen)
   const stepRating = useStore((s) => s.settings?.steps.rating ?? 1)
   const [live, setLive] = useState<number | null>(null)
+  const root = useRef<HTMLElement>(null)
+  const [compact, setCompact] = useState(false)
+
+  useEffect(() => {
+    const el = root.current
+    if (!el || typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(() => setCompact(el.clientHeight < COMPACT_BELOW))
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
   const shown = live ?? rating
   const Auto = AUTO_ICON[autoplay]
 
   return (
-    <section className="flex h-full justify-between gap-3.5 overflow-hidden bg-gradient-to-b from-raised to-background to-30% px-3.5 py-3 shadow-[inset_0_1px_0_#ffffff12]">
-      <div className="flex w-[232px] flex-none flex-col justify-center gap-2.5">
+    <section ref={root} data-mode={compact ? 'compact' : 'full'} className="desk flex h-full justify-between gap-3.5 overflow-hidden bg-gradient-to-b from-raised to-background to-30% px-3.5 py-3 shadow-[inset_0_1px_0_#ffffff12]">
+      <div className="desk-sec">
         <div className="flex gap-2">
           <Key tip={t('prev')} disabled={!hasClip} onClick={() => step('backward')}><SkipBack /></Key>
           <Key tip={t('play')} wide led on={playing} disabled={!hasClip} onClick={() => void player.toggle()}>
@@ -47,7 +61,11 @@ export function Desk() {
         </div>
       </div>
 
-      <div className="flex w-[200px] flex-none items-center justify-end gap-3">
+      <div className="desk-mid">
+        <Mixer orientation={compact ? 'horizontal' : 'vertical'} />
+      </div>
+
+      <div className="desk-master">
         <Knob label={t('rating')} value={shown} step={stepRating} disabled={!hasClip} onChange={setLive} onCommit={(v) => { void setRating(v).finally(() => setLive(null)) }} />
         <span className="flex items-center gap-1.5 text-2xl tabular-nums">
           <Star className="size-[18px] fill-led-amber text-led-amber" />

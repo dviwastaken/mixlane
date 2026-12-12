@@ -70,3 +70,32 @@ it('the speed key shows the current rate', () => {
   player.setRate(1.5)
   return waitFor(() => expect(screen.getByRole('button', { name: 'Speed' })).toHaveTextContent('1.5×')).finally(() => player.setRate(1))
 })
+
+describe('compact mode', () => {
+  let observed: (() => void) | null
+  let height = 292
+  beforeEach(() => {
+    observed = null
+    vi.stubGlobal('ResizeObserver', class { constructor(cb: () => void) { observed = cb } observe() {} disconnect() {} })
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(() => height)
+    const id = useStore.getState().addTab('C:/a.mkv')
+    useStore.getState().openInTab(id, 'C:/a.mkv', { ...media, audio: [{ index: 0, codec: 'aac', channels: 2, lang: null, title: 'Game' }] })
+  })
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('tall desk keeps vertical faders; a short one switches every fader to horizontal', async () => {
+    const { container } = view()
+    const desk = container.querySelector('.desk')!
+    expect(desk).toHaveAttribute('data-mode', 'full')
+    expect(screen.getByRole('slider', { name: 'Game' })).toHaveAttribute('aria-orientation', 'vertical')
+
+    height = 150
+    observed!()
+    await waitFor(() => expect(desk).toHaveAttribute('data-mode', 'compact'))
+    expect(screen.getByRole('slider', { name: 'Game' })).toHaveAttribute('aria-orientation', 'horizontal')
+
+    height = 232
+    observed!()
+    await waitFor(() => expect(desk).toHaveAttribute('data-mode', 'full'))
+  })
+})
