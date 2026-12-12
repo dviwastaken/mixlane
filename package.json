@@ -8,7 +8,7 @@
   "scripts": {
     "start": "node src/server/index.js --open",
     "desktop": "electron electron/main.js",
-    "test": "node --test test/"
+    "test": "node --test \"test/*.test.js\""
   },
   "optionalDependencies": {
     "electron": "^33.0.0"
