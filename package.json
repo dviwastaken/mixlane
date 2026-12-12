@@ -1,6 +1,6 @@
 {
   "name": "mixlane",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "Multi-track clip player: per-track volume, fast mixed export with ffmpeg.",
   "type": "module",
   "private": true,
@@ -17,9 +17,43 @@
     "web:install": "npm --prefix web install",
     "test": "node --test \"test/*.test.js\"",
     "test:web": "npm --prefix web test",
-    "test:all": "npm test && npm run test:web"
+    "test:all": "npm test && npm run test:web",
+    "dist:win": "node scripts/ensure-build.js && electron-builder --win"
   },
-  "optionalDependencies": {
-    "electron": "^33.0.0"
+  "main": "electron/main.js",
+  "author": "dviwastaken",
+  "devDependencies": {
+    "electron": "^33.0.0",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "com.mixlane.app",
+    "productName": "Mixlane",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "electron/**",
+      "src/**",
+      "web/dist/**",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "signAndEditExecutable": false
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "Mixlane-Setup-${version}.exe"
+    }
   }
 }

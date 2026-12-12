@@ -18,6 +18,15 @@ each with its own volume, then export a mixed copy that fits a size limit.
 - **Playback fix**: a codec the browser cannot decode (HEVC/AV1) gets a 720p H.264 preview in one click.
 - **Shortcuts** you can rebind (12 actions), mouse-wheel steps on sliders, English and Turkish.
 
+## Install
+
+Download `Mixlane-Setup-<version>.exe` from the [Releases](https://github.com/dviwastaken/mixlane/releases) page and run it.
+It installs for the current user, no administrator rights needed. The installer is not code-signed, so Windows
+SmartScreen may ask you to confirm (More info, then Run anyway). Mixlane needs ffmpeg; if it is missing the app
+offers to install it with winget.
+
+To build the installer yourself: `npm run dist:win` (output in `release/`).
+
 ## Run
 
 Requirements: Node 20+, ffmpeg and ffprobe on `PATH` (the app can install them with winget), a Chromium based browser.
