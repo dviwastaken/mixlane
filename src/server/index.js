@@ -17,12 +17,13 @@ import { isInside, pathKey } from './paths.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const PUBLIC = path.join(ROOT, 'public');
+const WEB = path.join(ROOT, 'web', 'dist');
 const CORE = path.join(ROOT, 'src', 'core');
 const VERSION = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version;
 
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
-  '.svg': 'image/svg+xml', '.json': 'application/json', '.webm': 'audio/webm', '.mp4': 'video/mp4',
+  '.svg': 'image/svg+xml', '.json': 'application/json', '.woff': 'font/woff', '.woff2': 'font/woff2', '.png': 'image/png', '.ico': 'image/x-icon', '.webm': 'audio/webm', '.mp4': 'video/mp4',
   '.m4v': 'video/mp4', '.mkv': 'video/x-matroska', '.mov': 'video/quicktime', '.ts': 'video/mp2t',
   '.m2ts': 'video/mp2t', '.avi': 'video/x-msvideo', '.wmv': 'video/x-ms-wmv', '.mpg': 'video/mpeg', '.mpeg': 'video/mpeg',
 };
@@ -85,8 +86,15 @@ function serveFile(req, res, file) {
   fs.createReadStream(file, { start, end }).pipe(res);
 }
 
-export async function startServer({ port = 0, host = '127.0.0.1', settings = new SettingsStore(), ratings = new RatingStore() } = {}) {
-  const token = randomBytes(24).toString('hex');
+/** The new UI (web/dist) when it has been built; the legacy public/ UI otherwise or when MIXLANE_LEGACY=1. */
+function uiRoot() {
+  return !process.env.MIXLANE_LEGACY && fs.existsSync(path.join(WEB, 'index.html')) ? WEB : PUBLIC;
+}
+
+export async function startServer({
+  port = 0, host = '127.0.0.1', settings = new SettingsStore(), ratings = new RatingStore(),
+  token = process.env.MIXLANE_TOKEN || randomBytes(24).toString('hex'), // fixed token lets the Vite dev server share it
+} = {}) {
   const jobs = new Jobs();
   const opened = new Set(); // files the user picked or opened; the only files outside the library roots we serve
   let boundPort = 0;
@@ -195,7 +203,7 @@ export async function startServer({ port = 0, host = '127.0.0.1', settings = new
       };
 
       if (url.pathname === '/' && req.method === 'GET') {
-        const html = fs.readFileSync(path.join(PUBLIC, 'index.html'), 'utf8').replace('__TOKEN__', token);
+        const html = fs.readFileSync(path.join(uiRoot(), 'index.html'), 'utf8').replace('__TOKEN__', token);
         res.writeHead(200, { 'content-type': MIME['.html'], 'cache-control': 'no-store' });
         return res.end(html);
       }
@@ -203,7 +211,14 @@ export async function startServer({ port = 0, host = '127.0.0.1', settings = new
         const f = path.join(CORE, path.basename(url.pathname));
         return serveFile(req, res, f);
       }
-      if (/^\/[\w.-]+\.(js|css|svg)$/.test(url.pathname)) return serveFile(req, res, path.join(PUBLIC, url.pathname.slice(1)));
+      if (req.method === 'GET' || req.method === 'HEAD') {
+        const root = uiRoot();
+        const f = path.join(root, decodeURIComponent(url.pathname));
+        // built assets (hashed names) may live in sub folders; never leave the UI root
+        if (url.pathname !== '/' && isInside(f, root) && /\.(js|css|svg|woff2?|png|ico|json)$/.test(f) && fs.existsSync(f)) {
+          return serveFile(req, res, f);
+        }
+      }
 
       if (url.pathname === '/media') {
         authed();

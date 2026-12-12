@@ -13,7 +13,7 @@ let win;
 async function createWindow() {
   server = await startServer({ port: 0 });
   win = new BrowserWindow({
-    width: 1280, height: 800, minWidth: 720, minHeight: 480, backgroundColor: '#0e1013', autoHideMenuBar: true,
+    width: 1280, height: 800, minWidth: 720, minHeight: 480, backgroundColor: '#1f2326', autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(here, 'preload.cjs'),
       contextIsolation: true,
