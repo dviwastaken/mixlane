@@ -50,6 +50,7 @@ function Slider({
         <SliderPrimitive.Thumb
           data-slot="slider-thumb"
           key={index}
+          aria-label={props["aria-label"]} // the focusable thumb is the slider for assistive tech
           className="cap-grad block h-5 w-3 shrink-0 rounded-[3px] shadow-[0_2px_5px_#000b] focus-visible:outline-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50"
         />
       ))}

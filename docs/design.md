@@ -82,7 +82,7 @@ tuş 6, fader kapağı 4, etiket bandı 3, çukur 8, düğme tam yuvarlak. Tek y
 | Dışa aktar, ayarlar | `dialog`; ayrıntılar `collapsible`; kip `toggle-group` |
 | Geri dönüşüm onayı | `alert-dialog` |
 | Sıralama, kodlayıcı | `select` |
-| Kitaplık listesi | `scroll-area`, `input-group`, `badge` (kök klasör çipi), `context-menu` (satır eylemleri) |
+| Kitaplık listesi | yerel kaydırma (`scroll-area` yerine, uzun listede `content-visibility`), kendi arama kutusu ve çipler, `context-menu` (satır eylemleri), `alert-dialog` (silme onayı) |
 | Hız | `popover` + `slider` |
 | Dar pencerede kitaplık | `sheet` |
 | Ayarlar | `switch`, `field`, `kbd` |

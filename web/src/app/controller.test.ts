@@ -4,7 +4,7 @@ import { useStore } from '@/store'
 import { useUi } from '@/store/ui'
 import { setLang } from '@/i18n'
 import type { Clip, Media } from '@/lib/types'
-import { activate, closeTab, newEmptyTab, openPath, setRating, step } from './controller'
+import { activate, addRoot, closeTab, deleteClip, newEmptyTab, openPath, removeRoot, revealClip, setRating, step } from './controller'
 
 vi.mock('sonner', () => ({ toast: vi.fn() }))
 
@@ -207,5 +207,61 @@ describe('library walk and rating', () => {
   it('rating with no clip open does nothing', async () => {
     await setRating(5)
     expect(calls).not.toContain('POST /api/rating')
+  })
+})
+
+describe('library folders and clip actions', () => {
+  const clip = (name: string): Clip => ({ path: `C:/c/${name}`, name, root: 'C:/c', folder: '', size: 1, mtimeMs: 1, rating: 0 })
+  beforeEach(() => {
+    routes['POST /api/dialog/folder'] = () => ({ path: 'D:/OBS' })
+    routes['POST /api/roots/add'] = () => ({})
+    routes['POST /api/roots/remove'] = () => ({})
+    routes['POST /api/reveal'] = () => ({ ok: true })
+    routes['POST /api/delete'] = () => ({ ok: true })
+    routes['GET /api/library'] = () => ({ roots: ['D:/OBS'], clips: [clip('new.mkv')] })
+  })
+
+  it('adding a folder asks the dialog, registers it and reloads the list', async () => {
+    await addRoot()
+    expect(calls.filter((c) => /dialog\/folder|roots\/add|api\/state|api\/library/.test(c))).toEqual([
+      'POST /api/dialog/folder', 'POST /api/roots/add', 'GET /api/state', 'GET /api/library',
+    ])
+    expect(useStore.getState().clips.map((c) => c.name)).toEqual(['new.mkv'])
+  })
+
+  it('cancelling the folder dialog changes nothing', async () => {
+    routes['POST /api/dialog/folder'] = () => ({ path: null })
+    await addRoot()
+    expect(calls).not.toContain('POST /api/roots/add')
+  })
+
+  it('removing a folder reloads the list', async () => {
+    await removeRoot('C:/c')
+    expect(calls).toEqual(['POST /api/roots/remove', 'GET /api/library'])
+  })
+
+  it('reveal asks the server to show the file', async () => {
+    await revealClip('C:/c/a.mkv')
+    expect(calls).toEqual(['POST /api/reveal'])
+  })
+
+  it('deleting a clip recycles it, closes every tab showing it and refreshes the library', async () => {
+    useStore.setState({ clips: [clip('a.mkv'), clip('b.mkv')] })
+    await openPath('C:/c/a.mkv')
+    await openPath('C:/c/b.mkv', { newTab: true })
+    await openPath('C:/c/a.mkv', { newTab: true })
+    expect(tabs()).toHaveLength(3)
+    await deleteClip(clip('a.mkv'))
+    expect(calls).toContain('POST /api/delete')
+    expect(tabs().map((t) => t.name)).toEqual(['b.mkv'])
+    expect(useStore.getState().clips.map((c) => c.name)).toEqual(['new.mkv'])
+  })
+
+  it('a refused delete keeps the tabs and tells the user', async () => {
+    routes['POST /api/delete'] = () => err(403, 'path-not-allowed')
+    await openPath('C:/c/a.mkv')
+    await deleteClip(clip('a.mkv'))
+    expect(tabs()).toHaveLength(1)
+    expect(toast).toHaveBeenCalled()
   })
 })

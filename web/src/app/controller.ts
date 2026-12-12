@@ -4,7 +4,7 @@
  */
 import { toast } from 'sonner'
 import { ApiError, cacheUrl, get, mediaUrl, post, watchJob, type JobWatch } from '@/lib/api'
-import type { Media, ProxyResult, TracksResult } from '@/lib/types'
+import type { Clip, Media, ProxyResult, TracksResult } from '@/lib/types'
 import { errorText, setLang, t } from '@/i18n'
 import { player } from '@/player/instance'
 import { snapshotMix } from '@/player/snapshot'
@@ -155,6 +155,47 @@ export async function buildProxy() {
     await loadTab(tab.id, { forceTracks: true })
   } catch (e) {
     ui().setBusy(null)
+    fail(e)
+  }
+}
+
+/** Library folders: pick one with the native dialog, or drop one from the list. */
+export async function addRoot() {
+  try {
+    const { path } = await post<{ path: string | null }>('/api/dialog/folder')
+    if (!path) return
+    await post('/api/roots/add', { path })
+    await store().loadState()
+    await store().refreshLibrary()
+  } catch (e) {
+    fail(e)
+  }
+}
+
+export async function removeRoot(path: string) {
+  try {
+    await post('/api/roots/remove', { path })
+    await store().refreshLibrary()
+  } catch (e) {
+    fail(e)
+  }
+}
+
+export async function revealClip(path: string) {
+  try {
+    await post('/api/reveal', { path })
+  } catch (e) {
+    fail(e)
+  }
+}
+
+/** Move a clip to the Recycle Bin (the caller has already asked), close its tabs and refresh the list. */
+export async function deleteClip(clip: Clip) {
+  try {
+    await post('/api/delete', { path: clip.path })
+    store().tabs.filter((t) => t.path === clip.path).forEach((t) => closeTab(t.id))
+    await store().refreshLibrary()
+  } catch (e) {
     fail(e)
   }
 }
