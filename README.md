@@ -3,9 +3,12 @@
 Review multi-track clips (ShadowPlay, OBS, ...) with **every audio track playing at once**,
 each with its own volume, then export a mixed copy that fits a size limit.
 
-- **Mixer**: one fader per track (0-200 %), mute, solo, level meters. What you hear is what gets exported.
-- **Tabs and library**: several clips open in tabs, root folders, search, sort by name / date / rating,
-  rating 0-10, autoplay next/previous, playback speed, fullscreen with the mixer still reachable.
+- **Mixer**: one channel strip per track, styled like a mixing desk. Fader (0-200 %), mute, solo and an LED level
+  ladder. What you hear is what gets exported.
+- **Tabs and library**: several clips open in tabs, library folders, search, sort by name / date / rating,
+  minimum rating, rating 0-10, autoplay next/previous, playback speed, fullscreen with the mixer still reachable.
+- **Resizable panes**: drag the edge of the library or the mixer (arrow keys work too, double click resets).
+  A short mixer switches to one horizontal fader per channel; a narrow window floats the library over the picture.
 - **Export** (ffmpeg): trim by start/end, three modes
   - *Size*: aims for a target size (10/25/50/100 MB presets); optional two-pass for x264
   - *Quality*: constant quality
@@ -20,24 +23,49 @@ each with its own volume, then export a mixed copy that fits a size limit.
 Requirements: Node 20+, ffmpeg and ffprobe on `PATH` (the app can install them with winget), a Chromium based browser.
 
 ```powershell
-npm start            # serves http://127.0.0.1:47890 and opens it
-npm run desktop      # same UI in an Electron window (needs `npm install`)
-npm test
+npm start            # builds the interface if needed, serves http://127.0.0.1:47890 and opens it
+npm run desktop      # same interface in an Electron window (needs `npm install`)
 ```
 
-Settings, ratings and the library roots live in `%APPDATA%\mixlane`. Temporary files (extracted tracks,
+The first `npm start` (and the first one after the interface sources change) installs the web dependencies and
+builds `web/dist`; you do not have to run `npm run build` yourself.
+
+Settings, ratings and the library folders live in `%APPDATA%\mixlane`. Temporary files (extracted tracks,
 clipboard exports) live in `%TEMP%\mixlane` and are pruned automatically.
 
-## How it works
+## Develop
+
+```powershell
+npm run dev          # API on :47891 + Vite on http://localhost:5173 with hot reload
+npm test             # server and core tests (node --test)
+npm run test:web     # interface tests (Vitest, Testing Library)
+npm run test:all     # both
+npm run build        # production build of the interface into web/dist
+```
+
+`npm run dev` starts both processes with one shared token; open the Vite address, not the API's.
+
+## Structure
 
 ```
-src/core      pure logic, shared by server, UI and tests
+src/core      pure logic, shared by server, interface and tests
               time parsing, mix graph, export plan, bitrate maths, playlist, key bindings
 src/server    local HTTP server (127.0.0.1 only)
               ffprobe, track extraction cache, export jobs, library, native dialogs
-public        UI, plain ES modules, no build step
+web           the interface: Vite, React, TypeScript, Tailwind 4, shadcn/ui, zustand
+  src/app        what the app does on a user action (open, load, proxy, step) and the keyboard shortcuts
+  src/player     MixPlayer, the multi-track audio engine, and the mixing rules
+  src/store      stores: data (settings, library, tabs) and view state (busy, banners, dialogs)
+  src/components the mixing desk (mx/), export and settings dialogs, shadcn components (ui/)
+  src/i18n       English and Turkish dictionaries
 electron      thin desktop shell
+docs          design direction (design.md) and its working sample
 ```
+
+`@core/...` imports in the interface resolve to `src/core`, so the interface, the server and the tests share one
+implementation of the rules. The server serves `web/dist`, nothing else.
+
+## How it works
 
 - A browser exposes a single audio track of a container, so each track is decoded once to its own
   Opus file (cached) and played by its own `<audio>` element through a Web Audio gain. The `<video>`

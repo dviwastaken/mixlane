@@ -16,9 +16,7 @@ import { isVideoFile } from '../core/media.js';
 import { isInside, pathKey } from './paths.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-const PUBLIC = path.join(ROOT, 'public');
 const WEB = path.join(ROOT, 'web', 'dist');
-const CORE = path.join(ROOT, 'src', 'core');
 const VERSION = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version;
 
 const MIME = {
@@ -86,14 +84,12 @@ function serveFile(req, res, file) {
   fs.createReadStream(file, { start, end }).pipe(res);
 }
 
-/** The new UI (web/dist) when it has been built; the legacy public/ UI otherwise or when MIXLANE_LEGACY=1. */
-function uiRoot() {
-  return !process.env.MIXLANE_LEGACY && fs.existsSync(path.join(WEB, 'index.html')) ? WEB : PUBLIC;
-}
+const NOT_BUILT = '<!doctype html><meta charset="utf-8"><title>Mixlane</title><body style="font:16px system-ui;background:#1f2326;color:#cdd2c9;padding:2rem"><p>The interface is not built yet.</p><pre>npm run build</pre>';
 
 export async function startServer({
   port = 0, host = '127.0.0.1', settings = new SettingsStore(), ratings = new RatingStore(),
   token = process.env.MIXLANE_TOKEN || randomBytes(24).toString('hex'), // fixed token lets the Vite dev server share it
+  uiDir = WEB, // the built interface (web/dist); tests point it at a fixture
 } = {}) {
   const jobs = new Jobs();
   const opened = new Set(); // files the user picked or opened; the only files outside the library roots we serve
@@ -203,19 +199,19 @@ export async function startServer({
       };
 
       if (url.pathname === '/' && req.method === 'GET') {
-        const html = fs.readFileSync(path.join(uiRoot(), 'index.html'), 'utf8').replace('__TOKEN__', token);
+        const index = path.join(uiDir, 'index.html');
+        if (!fs.existsSync(index)) {
+          res.writeHead(503, { 'content-type': MIME['.html'], 'cache-control': 'no-store' });
+          return res.end(NOT_BUILT);
+        }
+        const html = fs.readFileSync(index, 'utf8').replace('__TOKEN__', token);
         res.writeHead(200, { 'content-type': MIME['.html'], 'cache-control': 'no-store' });
         return res.end(html);
       }
-      if (url.pathname.startsWith('/core/')) {
-        const f = path.join(CORE, path.basename(url.pathname));
-        return serveFile(req, res, f);
-      }
       if (req.method === 'GET' || req.method === 'HEAD') {
-        const root = uiRoot();
-        const f = path.join(root, decodeURIComponent(url.pathname));
-        // built assets (hashed names) may live in sub folders; never leave the UI root
-        if (url.pathname !== '/' && isInside(f, root) && /\.(js|css|svg|woff2?|png|ico|json)$/.test(f) && fs.existsSync(f)) {
+        const f = path.join(uiDir, decodeURIComponent(url.pathname));
+        // built assets (hashed names) may live in sub folders; never leave the UI folder
+        if (isInside(f, uiDir) && /\.(js|css|svg|woff2?|png|ico|json)$/.test(f) && fs.existsSync(f)) {
           return serveFile(req, res, f);
         }
       }

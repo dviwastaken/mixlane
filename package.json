@@ -8,13 +8,16 @@
     "node": ">=20"
   },
   "scripts": {
+    "prestart": "node scripts/ensure-build.js",
     "start": "node src/server/index.js --open",
+    "predesktop": "node scripts/ensure-build.js",
     "desktop": "electron electron/main.js",
     "dev": "node scripts/dev.js",
     "build": "npm --prefix web run build",
     "web:install": "npm --prefix web install",
     "test": "node --test \"test/*.test.js\"",
-    "test:web": "npm --prefix web test"
+    "test:web": "npm --prefix web test",
+    "test:all": "npm test && npm run test:web"
   },
   "optionalDependencies": {
     "electron": "^33.0.0"

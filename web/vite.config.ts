@@ -29,7 +29,7 @@ export default defineConfig({
     fs: { allow: ['..'] },
     proxy: { '/api': proxy, '/media': proxy, '/cache': proxy },
   },
-  build: { outDir: 'dist', emptyOutDir: true },
+  build: { outDir: 'dist', emptyOutDir: true, chunkSizeWarningLimit: 1000 }, // a local app: bundle size costs nothing over a network
   test: {
     environment: 'jsdom',
     globals: true,

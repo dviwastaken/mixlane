@@ -21,15 +21,6 @@ const call = (method, p, body, headers = {}) =>
     body: body ? JSON.stringify(body) : undefined,
   });
 
-test('index embeds the token; static + core modules are served', async () => {
-  const html = await (await fetch(srv.url)).text().catch(() => '');
-  // public/index.html is added in a later commit; the route itself must not crash the server
-  assert.ok(typeof html === 'string');
-  const core = await fetch(srv.url + 'core/time.js');
-  assert.equal(core.status, 200);
-  assert.match(await core.text(), /parseTimeInput/);
-});
-
 test('API needs the token and a loopback Host', async () => {
   assert.equal((await fetch(srv.url + 'api/state')).status, 401);
   assert.equal((await call('GET', '/api/state')).status, 200);
