@@ -263,12 +263,24 @@ export function toggleLibrary() {
   ui().setLibraryOpen(!ui().libraryOpen)
 }
 
+let languageBound = false
+
+/** Follow the language setting: whenever it changes (settings dialog) the interface switches at once. */
+export function bindLanguage() {
+  if (languageBound) return
+  languageBound = true
+  useStore.subscribe((s, prev) => {
+    if (s.settings && s.settings.language !== prev.settings?.language) setLang(s.settings.language)
+  })
+}
+
 let started = false
 
 /** Wire the player and the window to the stores and load the first state. Safe to call twice. */
 export async function initController() {
   if (started) return
   started = true
+  bindLanguage()
   player.on('videoerror', () => {
     const tab = activeTab()
     if (tab?.media?.video && !tab.proxy) ui().setBanner({ kind: 'codec' })

@@ -4,6 +4,7 @@ import { useShortcuts } from '@/app/useShortcuts'
 import { Desk } from '@/components/mx/Desk'
 import { ExportDialog } from '@/components/mx/export/ExportDialog'
 import { LibraryPane } from '@/components/mx/LibraryPane'
+import { SettingsDialog } from '@/components/mx/settings/SettingsDialog'
 import { Splitter } from '@/components/mx/Splitter'
 import { Stage } from '@/components/mx/Stage'
 import { Tape } from '@/components/mx/Tape'
@@ -83,6 +84,7 @@ export default function App() {
         </div>
       </div>
       <ExportDialog />
+      <SettingsDialog />
       <Toaster position="bottom-center" />
     </TooltipProvider>
   )

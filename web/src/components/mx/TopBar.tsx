@@ -1,4 +1,4 @@
-import { Folder, FolderOpen, Plus } from 'lucide-react'
+import { Folder, FolderOpen, Plus, Settings } from 'lucide-react'
 import { newEmptyTab, toggleLibrary } from '@/app/controller'
 import { useT } from '@/i18n'
 import { useUi } from '@/store/ui'
@@ -27,6 +27,7 @@ function BarButton({ tip, on, onClick, children }: { tip: string; on?: boolean; 
 export function TopBar() {
   const t = useT()
   const open = useUi((s) => s.libraryOpen)
+  const setSettingsOpen = useUi((s) => s.setSettingsOpen)
   return (
     <header className="flex h-10 flex-none items-end gap-1 border-b border-black bg-well px-2.5">
       <BarButton tip={t('library')} on={open} onClick={toggleLibrary}>
@@ -35,6 +36,9 @@ export function TopBar() {
       <TabStrip />
       <BarButton tip={t('newTab')} onClick={newEmptyTab}>
         <Plus className="size-5" />
+      </BarButton>
+      <BarButton tip={t('settings')} onClick={() => setSettingsOpen(true)}>
+        <Settings className="size-5" />
       </BarButton>
     </header>
   )

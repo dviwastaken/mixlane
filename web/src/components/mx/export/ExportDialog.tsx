@@ -15,6 +15,7 @@ import { cn } from '@/lib/utils'
 import { player } from '@/player/instance'
 import { selectActiveTab, useStore } from '@/store'
 import { useUi } from '@/store/ui'
+import { focusDialog } from '../focus-dialog'
 import { Key } from '../Key'
 import { channelColor } from '../mixer/fader-math'
 import {
@@ -120,7 +121,7 @@ function ExportBody() {
 
   return (
     <Dialog open onOpenChange={(o) => !o && void close()}>
-      <DialogContent className="max-w-md gap-4" aria-describedby={undefined}>
+      <DialogContent className="max-w-md gap-4" aria-describedby={undefined} onOpenAutoFocus={focusDialog}>
       <DialogHeader>
         <DialogTitle className="flex items-center gap-2"><Download className="size-5" />{t('expTitle')}</DialogTitle>
       </DialogHeader>

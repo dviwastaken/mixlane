@@ -29,12 +29,15 @@ export interface Ui {
   fullscreen: boolean
   /** the export dialog is open */
   exportOpen: boolean
+  /** the settings dialog is open */
+  settingsOpen: boolean
   setBusy: (v: number | null) => void
   setBanner: (b: Banner | null) => void
   setLibraryOpen: (on: boolean) => void
   toggleRemaining: () => void
   setFullscreen: (on: boolean) => void
   setExportOpen: (on: boolean) => void
+  setSettingsOpen: (on: boolean) => void
 }
 
 export const useUi = create<Ui>()((set) => ({
@@ -44,6 +47,7 @@ export const useUi = create<Ui>()((set) => ({
   remainingMode: true,
   fullscreen: false,
   exportOpen: false,
+  settingsOpen: false,
   setBusy: (busy) => set({ busy }),
   setBanner: (banner) => set({ banner }),
   setLibraryOpen: (libraryOpen) => {
@@ -53,4 +57,5 @@ export const useUi = create<Ui>()((set) => ({
   toggleRemaining: () => set((s) => ({ remainingMode: !s.remainingMode })),
   setFullscreen: (fullscreen) => set({ fullscreen }),
   setExportOpen: (exportOpen) => set({ exportOpen }),
+  setSettingsOpen: (settingsOpen) => set({ settingsOpen }),
 }))

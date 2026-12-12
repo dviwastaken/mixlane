@@ -265,3 +265,18 @@ describe('library folders and clip actions', () => {
     expect(toast).toHaveBeenCalled()
   })
 })
+
+describe('language', () => {
+  it('switches the interface as soon as the language setting changes', async () => {
+    const { bindLanguage } = await import('./controller')
+    const { t } = await import('@/i18n')
+    bindLanguage()
+    useStore.setState({ settings: { language: 'en' } as never })
+    expect(t('library')).toBe('Library')
+    useStore.setState({ settings: { language: 'tr' } as never })
+    expect(t('library')).toBe('Kitaplık')
+    expect(document.documentElement.lang).toBe('tr')
+    useStore.setState({ settings: { language: 'en' } as never })
+    expect(t('library')).toBe('Library')
+  })
+})
