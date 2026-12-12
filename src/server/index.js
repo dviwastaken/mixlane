@@ -146,7 +146,13 @@ export async function startServer({ port = 0, host = '127.0.0.1', settings = new
       mustAllow(body.path);
       const s = settings.get().export;
       const req = { ...s, ...body };
-      return { jobId: jobs.start('export', (ctx) => runExport(req, ctx)) };
+      return {
+        jobId: jobs.start('export', async (ctx) => {
+          const r = await runExport(req, ctx);
+          if (r.kept) register(r.output); // so "show in folder" works on the result
+          return r;
+        }),
+      };
     },
     'POST /api/ffmpeg/install': async () => {
       if (process.platform !== 'win32') throw new HttpError(400, 'unsupported-platform');
