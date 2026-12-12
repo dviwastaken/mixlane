@@ -105,3 +105,63 @@
     *, ::before, ::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
   }
 }
+
+/* ---- mixing desk components (ported from the approved sample) ---- */
+@layer components {
+  .well { background: var(--well); box-shadow: inset 0 1px 3px #000a, 0 1px 0 #ffffff0d; }
+
+  .key {
+    position: relative; display: inline-flex; height: 2.75rem; min-width: 2.75rem; align-items: center; justify-content: center; gap: 0.45rem;
+    padding: 0 0.75rem; border-radius: 6px; border: 1px solid #0b0d0e; color: var(--silk); cursor: pointer;
+    background: linear-gradient(#3b4247, #2c3236); box-shadow: inset 0 1px 0 #ffffff22, 0 3px 0 #0b0d0e;
+    transition: transform .06s, box-shadow .06s;
+  }
+  .key:hover { background: linear-gradient(#444b51, #323a3f); }
+  .key:active { transform: translateY(3px); box-shadow: inset 0 1px 0 #ffffff10, 0 0 0 #000; }
+  .key:disabled { opacity: .4; pointer-events: none; }
+  .key svg { width: 1.25rem; height: 1.25rem; flex: none; }
+  .key.sm { height: 2.125rem; min-width: 2.125rem; padding: 0 0.5rem; }
+  .key.wide { flex: 1; }
+  .key .led { position: absolute; top: 5px; right: 5px; width: 6px; height: 6px; border-radius: 50%; background: #242b2f; box-shadow: inset 0 1px 1px #000; }
+  .key.on .led { background: var(--led-green); box-shadow: 0 0 6px var(--led-green); }
+  .key.light { height: 3.25rem; background: linear-gradient(#efefe7, #cfd0c7); color: #15181a; box-shadow: inset 0 1px 0 #fff, 0 3px 0 #0b0d0e; }
+  .key.light:hover { background: linear-gradient(#fff, #d9dad1); }
+
+  .cap-grad { background: linear-gradient(90deg, #aeb0a9, #e7e7df 38%, #d6d7ce 62%, #a2a59d); }
+
+  .knob {
+    position: relative; width: 3.875rem; height: 3.875rem; border-radius: 50%; cursor: ns-resize; touch-action: none;
+    background: radial-gradient(circle at 35% 28%, #4a5258, #22282b 70%); border: 1px solid #0b0d0e; box-shadow: 0 5px 8px #000a, inset 0 1px 0 #ffffff25;
+  }
+  .knob::before {
+    content: ""; position: absolute; inset: -7px; border-radius: 50%;
+    background: conic-gradient(from 225deg, var(--led-amber) calc(var(--r, 0) * 270deg), #2b3135 0 270deg, transparent 0);
+    -webkit-mask: radial-gradient(circle, transparent 60%, #000 62%, #000 72%, transparent 74%); mask: radial-gradient(circle, transparent 60%, #000 62%, #000 72%, transparent 74%);
+  }
+  .knob i {
+    position: absolute; left: 50%; top: 6px; width: 3px; height: 15px; margin-left: -1.5px; border-radius: 2px; background: var(--silk);
+    transform-origin: 50% 25px; transform: rotate(calc(-135deg + var(--r, 0) * 270deg));
+  }
+
+  .splitter { position: relative; flex: none; background: #000; z-index: 3; touch-action: none; outline-offset: -2px; }
+  .splitter::before { content: ""; position: absolute; inset: -3px; }
+  .splitter::after { content: ""; position: absolute; left: 50%; top: 50%; opacity: .55; }
+  .splitter.v { width: 7px; cursor: col-resize; }
+  .splitter.v::after { width: 3px; height: 22px; margin: -11px 0 0 -1.5px; background: radial-gradient(circle, var(--dim) 1px, #0000 1.6px) 0 0 / 3px 6px repeat-y; }
+  .splitter.h { height: 7px; cursor: row-resize; }
+  .splitter.h::after { width: 22px; height: 3px; margin: -1.5px 0 0 -11px; background: radial-gradient(circle, var(--dim) 1px, #0000 1.6px) 0 0 / 6px 3px repeat-x; }
+  .splitter:hover, .splitter.drag, .splitter:focus-visible { background: #3b4348; }
+  .splitter:hover::after, .splitter.drag::after { opacity: 1; }
+  body.dragging { user-select: none; }
+  body.dragging.v { cursor: col-resize; }
+  body.dragging.h { cursor: row-resize; }
+
+  /* fullscreen: the stage fills the screen and the dock floats over it, hiding when idle */
+  .mx-main.fs .mx-stage { position: absolute; inset: 0; }
+  .mx-main.fs .mx-dock { position: absolute; left: 0; right: 0; bottom: 0; background: linear-gradient(0deg, #000e, #0000); transition: opacity .25s; }
+  .mx-main.fs .mx-dock .splitter { display: none; }
+  .mx-main.fs.idle .mx-dock { opacity: 0; pointer-events: none; }
+  .mx-main.fs.idle { cursor: none; }
+
+  .ring { background: conic-gradient(var(--cap) calc(var(--p, 0) * 1%), #ffffff22 0); }
+}

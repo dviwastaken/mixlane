@@ -1,0 +1,211 @@
+import { toast } from 'sonner'
+import { player } from '@/player/instance'
+import { useStore } from '@/store'
+import { useUi } from '@/store/ui'
+import { setLang } from '@/i18n'
+import type { Clip, Media } from '@/lib/types'
+import { activate, closeTab, newEmptyTab, openPath, setRating, step } from './controller'
+
+vi.mock('sonner', () => ({ toast: vi.fn() }))
+
+const media = (path: string, audio: number): Media => ({
+  path, duration: 6, size: 10, container: 'matroska', video: { codec: 'h264', width: 640, height: 360, fps: 30 },
+  audio: Array.from({ length: audio }, (_, i) => ({ index: i, codec: 'aac', channels: 2, lang: null, title: `T${i}` })),
+})
+
+type Handler = (body: Record<string, unknown>) => unknown
+let routes: Record<string, Handler>
+let calls: string[]
+
+const ok = (json: unknown) => ({ ok: true, status: 200, json: async () => json })
+const err = (status: number, code: string) => ({ ok: false, status, json: async () => ({ error: { code, message: code } }) })
+
+beforeEach(() => {
+  setLang('en')
+  document.head.innerHTML = '<meta name="mixlane-token" content="tok">'
+  useStore.setState(useStore.getInitialState(), true)
+  useUi.setState(useUi.getInitialState(), true)
+  vi.clearAllMocks()
+  calls = []
+  routes = {
+    'POST /api/open': (b) => media(String(b.path), 3),
+    'POST /api/tracks': () => ({ jobId: 'j1' }),
+    'GET /api/job/j1': () => ({ id: 'j1', kind: 'tracks', status: 'done', progress: 1, message: '', error: null, startedAt: 0, result: { key: '0123456789abcdef', tracks: [{ file: '0.webm' }, { file: '1.webm' }, { file: '2.webm' }] } }),
+    'GET /api/state': () => ({ version: '1', platform: 'win32', settings: { autoplay: 'off', recent: [], roots: [], steps: { volume: 5, rating: 1, progress: 5 } }, ffmpeg: { available: true, version: '7', encoders: [] } }),
+    'POST /api/rating': (b) => ({ rating: b.rating }),
+  }
+  vi.stubGlobal('fetch', vi.fn(async (url: string, init: RequestInit = {}) => {
+    const key = `${init.method ?? 'GET'} ${url}`
+    calls.push(key)
+    const h = routes[key]
+    if (!h) return err(404, 'not-found')
+    const out = h(init.body ? JSON.parse(init.body as string) : {})
+    return out && typeof out === 'object' && 'ok' in out && 'json' in out ? out : ok(out)
+  }))
+  vi.spyOn(player, 'load').mockResolvedValue()
+  vi.spyOn(player, 'unload').mockImplementation(() => {})
+  vi.spyOn(player, 'seek').mockImplementation(() => {})
+  vi.spyOn(player, 'setRate').mockImplementation(() => {})
+  vi.spyOn(player, 'play').mockResolvedValue()
+  vi.spyOn(player, 'time', 'get').mockReturnValue(0)
+})
+afterEach(() => {
+  vi.restoreAllMocks()
+  vi.unstubAllGlobals()
+})
+
+const tabs = () => useStore.getState().tabs
+const loadArg = () => vi.mocked(player.load).mock.calls.at(-1)![0]
+
+describe('opening a clip', () => {
+  it('a multi-track clip gets its tracks extracted, then loads with one url per track', async () => {
+    await openPath('C:/clips/a.mkv')
+    expect(calls).toContain('POST /api/tracks')
+    expect(loadArg().trackUrls).toEqual([0, 1, 2].map((i) => `/cache/0123456789abcdef/${i}.webm?t=tok`))
+    expect(loadArg().videoUrl).toBe('/media?path=C%3A%2Fclips%2Fa.mkv&t=tok')
+    expect(tabs()).toHaveLength(1)
+    expect(tabs()[0]).toMatchObject({ name: 'a.mkv', path: 'C:/clips/a.mkv' })
+    expect(useUi.getState().busy).toBeNull()
+  })
+
+  it('a single-track clip plays on the video element: no extraction', async () => {
+    routes['POST /api/open'] = (b) => media(String(b.path), 1)
+    await openPath('C:/clips/solo.mp4')
+    expect(calls).not.toContain('POST /api/tracks')
+    expect(loadArg().trackUrls).toBeNull()
+  })
+
+  it('opening in the active tab replaces it; newTab adds one', async () => {
+    await openPath('C:/clips/a.mkv')
+    await openPath('C:/clips/b.mkv')
+    expect(tabs().map((t) => t.name)).toEqual(['b.mkv'])
+    await openPath('C:/clips/c.mkv', { newTab: true })
+    expect(tabs().map((t) => t.name)).toEqual(['b.mkv', 'c.mkv'])
+    expect(useStore.getState().activeId).toBe(tabs()[1].id)
+  })
+
+  it('without ffmpeg a multi-track clip cannot be prepared: say why, stay usable', async () => {
+    useStore.setState({ ffmpeg: { available: false, version: null, encoders: [] } })
+    await openPath('C:/clips/a.mkv')
+    expect(toast).toHaveBeenCalledWith('ffmpeg not found.')
+    expect(player.load).not.toHaveBeenCalled()
+    expect(useUi.getState().busy).toBeNull()
+  })
+
+  it('a refused file shows the error and leaves no empty tab behind', async () => {
+    routes['POST /api/open'] = () => err(403, 'path-not-allowed')
+    await openPath('C:/secret.mkv')
+    expect(toast).toHaveBeenCalledWith('Something went wrong.')
+    expect(tabs()).toHaveLength(0)
+  })
+
+  it('a failed extraction is reported with its own message', async () => {
+    routes['GET /api/job/j1'] = () => ({ id: 'j1', kind: 'tracks', status: 'error', progress: 0.3, message: '', result: null, startedAt: 0, error: { code: 'ffmpeg-failed', message: 'x', detail: 's' } })
+    await openPath('C:/clips/a.mkv')
+    expect(toast).toHaveBeenCalledWith('ffmpeg failed.')
+    expect(player.load).not.toHaveBeenCalled()
+  })
+
+  it('cancelling the extraction empties the tab instead of leaving a half-open clip', async () => {
+    routes['GET /api/job/j1'] = () => ({ id: 'j1', kind: 'tracks', status: 'cancelled', progress: 0.3, message: '', result: null, error: null, startedAt: 0 })
+    await openPath('C:/clips/a.mkv')
+    expect(tabs()[0]).toMatchObject({ media: null, path: null, name: '' })
+    expect(player.load).not.toHaveBeenCalled()
+  })
+})
+
+describe('switching tabs', () => {
+  it('keeps each tab\'s position, volumes and mute, and restores them when coming back', async () => {
+    await openPath('C:/clips/a.mkv')
+    const a = tabs()[0].id
+    player.vols = [0.5, 1, 1]
+    player.muted = [false, true, false]
+    player.solo = [false, false, false]
+    vi.spyOn(player, 'time', 'get').mockReturnValue(3)
+
+    await openPath('C:/clips/b.mkv', { newTab: true })
+    expect(tabs()[0]).toMatchObject({ position: 3, volumes: [0.5, 1, 1], muted: [false, true, false] })
+    expect(tabs()[1]).toMatchObject({ position: 0, volumes: [] })
+
+    await activate(a)
+    expect(loadArg()).toMatchObject({ volumes: [0.5, 1, 1], muted: [false, true, false] })
+    expect(player.seek).toHaveBeenCalledWith(3)
+  })
+
+  it('does not save a mix for a tab that never finished loading', async () => {
+    await openPath('C:/clips/a.mkv')
+    const a = tabs()[0].id
+    useStore.getState().patchTab(a, { volumes: [0.2, 0.2, 0.2] })
+    newEmptyTab() // switches away; the loaded tab is saved
+    const b = tabs()[1].id
+    useStore.getState().openInTab(b, 'C:/clips/b.mkv', media('C:/clips/b.mkv', 3)) // b never loaded into the player
+    player.vols = [9, 9, 9]
+    await activate(a) // would save b's (never loaded) tab if unguarded
+    expect(tabs().find((t) => t.id === b)!.volumes).toEqual([])
+  })
+
+  it('activating a tab without a clip empties the player', async () => {
+    await openPath('C:/clips/a.mkv')
+    newEmptyTab()
+    expect(player.unload).toHaveBeenCalled()
+    expect(useStore.getState().activeId).toBe(tabs()[1].id)
+  })
+})
+
+describe('closing tabs', () => {
+  it('closing the active tab loads the tab that takes its place', async () => {
+    await openPath('C:/clips/a.mkv')
+    await openPath('C:/clips/b.mkv', { newTab: true })
+    vi.mocked(player.load).mockClear()
+    closeTab(tabs()[1].id)
+    expect(useStore.getState().activeId).toBe(tabs()[0].id)
+    await vi.waitFor(() => expect(player.load).toHaveBeenCalledTimes(1))
+    expect(loadArg().media.path).toBe('C:/clips/a.mkv')
+  })
+
+  it('closing a background tab leaves playback alone', async () => {
+    await openPath('C:/clips/a.mkv')
+    await openPath('C:/clips/b.mkv', { newTab: true })
+    vi.mocked(player.unload).mockClear()
+    closeTab(tabs()[0].id)
+    expect(player.unload).not.toHaveBeenCalled()
+  })
+
+  it('closing the last tab empties the player', async () => {
+    await openPath('C:/clips/a.mkv')
+    closeTab(tabs()[0].id)
+    expect(player.unload).toHaveBeenCalled()
+    expect(useStore.getState().activeId).toBeNull()
+  })
+})
+
+describe('library walk and rating', () => {
+  const clip = (name: string, rating = 0): Clip => ({ path: `C:/c/${name}`, name, root: 'C:/c', folder: '', size: 1, mtimeMs: 1, rating })
+
+  it('next and previous open the neighbour in display order and start playing', async () => {
+    useStore.setState({ clips: [clip('a.mkv'), clip('b.mkv'), clip('c.mkv')] })
+    await openPath('C:/c/b.mkv')
+    step('forward')
+    await vi.waitFor(() => expect(player.play).toHaveBeenCalledTimes(1))
+    expect(tabs()[0].path).toBe('C:/c/c.mkv')
+    step('forward') // c is last: nothing happens
+    await new Promise((r) => setTimeout(r, 20))
+    expect(tabs()[0].path).toBe('C:/c/c.mkv')
+    step('backward')
+    await vi.waitFor(() => expect(tabs()[0].path).toBe('C:/c/b.mkv'))
+  })
+
+  it('rating is saved on the server and shown in the library and the tab', async () => {
+    useStore.setState({ clips: [clip('a.mkv')] })
+    await openPath('C:/c/a.mkv')
+    await setRating(8)
+    expect(calls).toContain('POST /api/rating')
+    expect(useStore.getState().clips[0].rating).toBe(8)
+    expect(tabs()[0].rating).toBe(8)
+  })
+
+  it('rating with no clip open does nothing', async () => {
+    await setRating(5)
+    expect(calls).not.toContain('POST /api/rating')
+  })
+})

@@ -1,0 +1,257 @@
+/**
+ * What the app does when the user acts: open a clip, build its audio tracks, switch tabs, step through
+ * the library. Components call these; they read and write the stores and drive the one player.
+ */
+import { toast } from 'sonner'
+import { ApiError, cacheUrl, get, mediaUrl, post, watchJob, type JobWatch } from '@/lib/api'
+import type { Media, ProxyResult, TracksResult } from '@/lib/types'
+import { errorText, setLang, t } from '@/i18n'
+import { player } from '@/player/instance'
+import { snapshotMix } from '@/player/snapshot'
+import { selectActiveTab, useStore } from '@/store'
+import { visibleList } from '@/store/library'
+import { useUi } from '@/store/ui'
+import { nextAfterEnd, neighbour } from '@core/playlist.js'
+
+const store = () => useStore.getState()
+const ui = () => useUi.getState()
+const activeTab = () => selectActiveTab(store())
+const tabById = (id: number) => store().tabs.find((t) => t.id === id)
+const fail = (e: unknown) => toast(errorText(e instanceof ApiError ? e.code : undefined))
+
+/** Bumped whenever a load is superseded, so a slow load never overwrites a newer one. */
+let loadToken = 0
+/** The tab whose clip is currently loaded in the player; its mix is the one worth saving. */
+let loadedTabId: number | null = null
+let current: JobWatch<never> | null = null
+
+/** Remember position and mix of the loaded clip in its tab (before switching away). */
+export function saveTabState() {
+  const tab = activeTab()
+  if (!tab?.media || tab.id !== loadedTabId) return
+  store().patchTab(tab.id, snapshotMix(player))
+}
+
+function unloadPlayer() {
+  loadToken++
+  current?.cancel()
+  current = null
+  player.unload()
+  loadedTabId = null
+  ui().setBusy(null)
+}
+
+export function syncFfmpegBanner() {
+  const { ffmpeg } = store()
+  const banner = ui().banner
+  if (!ffmpeg.available) ui().setBanner({ kind: 'ffmpeg' })
+  else if (banner?.kind === 'ffmpeg') ui().setBanner(null)
+}
+
+async function loadTab(tabId: number, { forceTracks = false } = {}) {
+  const first = tabById(tabId)
+  if (!first?.media || !first.path) return
+  const token = ++loadToken
+  ui().setBanner(null)
+  const { media, path } = first
+  let trackUrls: string[] | null = null
+  try {
+    if (media.audio.length > 0 && (forceTracks || media.audio.length > 1)) {
+      if (!store().ffmpeg.available) throw new ApiError('ffmpeg-missing')
+      ui().setBusy(0)
+      const { jobId } = await post<{ jobId: string }>('/api/tracks', { path })
+      const watch = watchJob<TracksResult>(jobId, (j) => {
+        if (token === loadToken) ui().setBusy(j.progress)
+      })
+      current = watch as unknown as JobWatch<never>
+      const job = await watch.promise
+      current = null
+      if (job.status === 'cancelled') {
+        if (token === loadToken) {
+          store().patchTab(tabId, { media: null, path: null, name: '' })
+          player.unload()
+          loadedTabId = null
+        }
+        return
+      }
+      if (job.status !== 'done' || !job.result) throw new ApiError(job.error?.code ?? 'error', job.error?.message, job.error?.detail)
+      const { key, tracks } = job.result
+      trackUrls = tracks.map((x) => cacheUrl(key, x.file))
+    }
+    if (token !== loadToken) return
+    const tab = tabById(tabId) ?? first // the proxy may have been attached while tracks were built
+    const videoUrl = tab.proxy ? cacheUrl(tab.proxy.key, tab.proxy.file) : media.video ? mediaUrl(path) : null
+    await player.load({ media, videoUrl, trackUrls, volumes: tab.volumes, muted: tab.muted, solo: tab.solo })
+    if (token !== loadToken) return
+    loadedTabId = tabId
+    player.setRate(player.rate)
+    if (tab.position > 0) player.seek(tab.position)
+  } catch (e) {
+    fail(e)
+  } finally {
+    if (token === loadToken) ui().setBusy(null)
+  }
+}
+
+export async function openPath(path: string, { newTab = false } = {}) {
+  const active = activeTab()
+  let id: number
+  if (newTab || !active) {
+    saveTabState()
+    id = store().addTab(path)
+  } else id = active.id
+  try {
+    const media = await post<Media>('/api/open', { path })
+    store().openInTab(id, path, media)
+    await loadTab(id)
+    void store().loadState().then(syncFfmpegBanner, () => {})
+  } catch (e) {
+    fail(e)
+    if (!tabById(id)?.media) closeTab(id)
+  }
+}
+
+export async function activate(id: number) {
+  if (id === store().activeId) return
+  saveTabState()
+  store().activate(id)
+  const tab = activeTab()
+  if (tab?.media) await loadTab(tab.id)
+  else unloadPlayer()
+}
+
+export function closeTab(id: number) {
+  const wasActive = store().activeId === id
+  const next = store().closeTab(id)
+  if (!wasActive) return
+  unloadPlayer()
+  if (next != null && activeTab()?.media) void loadTab(next)
+}
+
+export function newEmptyTab() {
+  saveTabState()
+  store().addTab()
+  unloadPlayer()
+}
+
+/** The codec banner's action: build an H.264 preview, then reload with it. */
+export async function buildProxy() {
+  const tab = activeTab()
+  if (!tab?.path) return
+  ui().setBanner(null)
+  ui().setBusy(0)
+  try {
+    const { jobId } = await post<{ jobId: string }>('/api/proxy', { path: tab.path })
+    const watch = watchJob<ProxyResult>(jobId, (j) => ui().setBusy(j.progress))
+    current = watch as unknown as JobWatch<never>
+    const job = await watch.promise
+    current = null
+    ui().setBusy(null)
+    if (job.status !== 'done' || !job.result) {
+      if (job.status !== 'cancelled') toast(errorText('ffmpeg-failed'))
+      return
+    }
+    store().patchTab(tab.id, { proxy: job.result, position: player.time })
+    await loadTab(tab.id, { forceTracks: true })
+  } catch (e) {
+    ui().setBusy(null)
+    fail(e)
+  }
+}
+
+export const cancelBusy = () => current?.cancel()
+
+export function step(direction: 'forward' | 'backward') {
+  const tab = activeTab()
+  const next = tab?.path ? neighbour(visibleList(store().clips, store().view), tab.path, direction) : null
+  if (next) void openPath(next.path).then(() => player.play())
+}
+
+export async function setRating(rating: number) {
+  const tab = activeTab()
+  if (!tab?.path) return
+  try {
+    const r = await post<{ rating: number }>('/api/rating', { path: tab.path, rating })
+    store().setClipRating(tab.path, r.rating)
+  } catch (e) {
+    fail(e)
+  }
+}
+
+export async function openFiles() {
+  try {
+    const { files } = await post<{ files: string[] }>('/api/dialog/files')
+    files.forEach((f, i) => void openPath(f, { newTab: i > 0 || !!activeTab()?.media }))
+  } catch (e) {
+    fail(e)
+  }
+}
+
+/** Dropped files: the desktop shell resolves real paths, a browser can only match library clips by name and size. */
+export async function dropFiles(files: File[]) {
+  const native = (window as unknown as { mixlaneNative?: { pathForFile?: (f: File) => string } }).mixlaneNative
+  for (const f of files) {
+    const real = native?.pathForFile?.(f)
+    const hit = real ? { path: real } : store().clips.find((c) => c.name === f.name && c.size === f.size)
+    if (hit) await openPath(hit.path, { newTab: true })
+    else toast(t('dropMiss'))
+  }
+}
+
+export async function installFfmpeg() {
+  ui().setBanner({ kind: 'installing' })
+  try {
+    const { jobId } = await post<{ jobId: string }>('/api/ffmpeg/install')
+    await watchJob(jobId).promise
+    await store().loadState()
+  } catch (e) {
+    fail(e)
+  }
+  if (store().ffmpeg.available) {
+    ui().setBanner(null)
+    toast(t('done'))
+  } else ui().setBanner({ kind: 'install-failed' })
+}
+
+export function toggleFullscreen() {
+  if (document.fullscreenElement) void document.exitFullscreen()
+  else void document.documentElement.requestFullscreen?.() // the whole page, so tooltips and popovers stay visible
+}
+
+export function toggleLibrary() {
+  ui().setLibraryOpen(!ui().libraryOpen)
+}
+
+let started = false
+
+/** Wire the player and the window to the stores and load the first state. Safe to call twice. */
+export async function initController() {
+  if (started) return
+  started = true
+  player.on('videoerror', () => {
+    const tab = activeTab()
+    if (tab?.media?.video && !tab.proxy) ui().setBanner({ kind: 'codec' })
+  })
+  player.on('trackerror', () => toast(t('err_generic')))
+  player.on('ended', () => {
+    const tab = activeTab()
+    const next = tab?.path ? nextAfterEnd(visibleList(store().clips, store().view), tab.path, store().settings?.autoplay ?? 'off') : null
+    if (next) void openPath(next.path).then(() => player.play())
+  })
+  document.addEventListener('fullscreenchange', () => ui().setFullscreen(!!document.fullscreenElement))
+  window.addEventListener('focus', () => {
+    if (store().settings) store().refreshLibrary().catch(() => {})
+  })
+  try {
+    const state = await store().loadState()
+    setLang(state.settings.language)
+    syncFfmpegBanner()
+    store().addTab()
+    await store().refreshLibrary()
+  } catch (e) {
+    fail(e)
+  }
+}
+
+// Handy in devtools and for end-to-end checks.
+;(window as unknown as { mixlane: unknown }).mixlane = { player, store: useStore, ui: useUi, get }

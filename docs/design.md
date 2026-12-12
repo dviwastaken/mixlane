@@ -47,7 +47,7 @@ Sola hizalı yapı; mikser şeridi ortada, taşıma solda, puan ve dışa aktar 
 
 ## Yeniden boyutlandırma
 
-- İki tutamaç: kitaplık genişliği (dikey), mikser yüksekliği (yatay). shadcn `resizable` (react-resizable-panels).
+- İki tutamaç: kitaplık genişliği (dikey), mikser yüksekliği (yatay). `useSplitter` (kendi kancamız; `resizable`/react-resizable-panels yerine: tam ekranda dock'un videonun üstüne binmesi, 120 px altında kapanma ve kompakt kip için tam denetim gerekiyordu).
 - Çift tık veya Home: varsayılana döner. Oklar 16 px, Shift+ok 48 px. Boyutlar kalıcı (localStorage).
 - Kitaplık: min 190, en çok %45. 120 px altına sürüklenirse kapanır; klasör düğmesi geri açar.
 - Mikser: min 124 px, en çok %60. 232 px altında **kompakt kip**: fader'lar yataya döner, kanallar satır olur.
@@ -74,8 +74,8 @@ tuş 6, fader kapağı 4, etiket bandı 3, çukur 8, düğme tam yuvarlak. Tek y
 
 | İhtiyaç | Bileşen |
 |---|---|
-| Bölmeler | `resizable` |
-| Sekmeler (sürükle sırala, orta tık kapat) | `tabs` taban + kendi sürükleme |
+| Bölmeler | kendi `useSplitter` kancası |
+| Sekmeler (sürükle sırala, orta tık kapat) | kendi bileşeni (`role=tab`; Radix Tabs sürükleyip sıralamayı desteklemiyor) |
 | Fader (dikey/yatay), zaman çizelgesi, hız | `slider` (kapak özel) |
 | M / S, otomatik oynat | `toggle` |
 | İkon düğmeleri | `button`, `tooltip` (metin yerine) |
