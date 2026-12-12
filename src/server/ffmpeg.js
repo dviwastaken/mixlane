@@ -9,7 +9,8 @@ const EXE = process.platform === 'win32' ? '.exe' : '';
 export function findBinary(name) {
   const env = process.env[`MIXLANE_${name.toUpperCase()}`];
   if (env && fs.existsSync(env)) return env;
-  for (const dir of (process.env.PATH || '').split(path.delimiter)) {
+  const extra = process.env.LOCALAPPDATA ? [path.join(process.env.LOCALAPPDATA, 'Microsoft', 'WinGet', 'Links')] : [];
+  for (const dir of [...(process.env.PATH || '').split(path.delimiter), ...extra]) {
     if (!dir) continue;
     const p = path.join(dir.replace(/^"|"$/g, ''), name + EXE);
     if (fs.existsSync(p)) return p;
