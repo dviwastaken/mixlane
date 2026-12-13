@@ -7,7 +7,7 @@ import type { Clip, Settings } from '@/lib/types'
 import * as controller from '@/app/controller'
 
 vi.mock('@/app/controller', () => ({
-  openPath: vi.fn(), addRoot: vi.fn(), removeRoot: vi.fn(), revealClip: vi.fn(), deleteClip: vi.fn(),
+  openPath: vi.fn(), openFiles: vi.fn(), removeRoot: vi.fn(), revealClip: vi.fn(), deleteClip: vi.fn(),
 }))
 
 const clip = (name: string, folder: string, rating = 0, mtimeMs = 0, root = 'C:/Clips'): Clip =>
@@ -96,8 +96,8 @@ describe('tools', () => {
     expect(screen.getByTitle('D:/OBS')).toHaveTextContent('OBS')
     fireEvent.click(screen.getByRole('button', { name: 'Remove OBS' }))
     expect(controller.removeRoot).toHaveBeenCalledWith('D:/OBS')
-    fireEvent.click(screen.getByRole('button', { name: 'Add folder' }))
-    expect(controller.addRoot).toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Open files' }))
+    expect(controller.openFiles).toHaveBeenCalled()
   })
 
   it('filters that hide everything come with a way to clear them', () => {
@@ -108,19 +108,19 @@ describe('tools', () => {
     expect(names()).toHaveLength(3)
   })
 
-  it('a folder without clips offers to add another instead of blaming a filter', () => {
+  it('a folder without clips offers to open files instead of blaming a filter', () => {
     useStore.setState({ clips: [] })
     view()
     expect(screen.queryByRole('button', { name: 'Clear filters' })).toBeNull()
-    expect(screen.getAllByRole('button', { name: 'Add folder' }).length).toBeGreaterThan(1)
+    expect(screen.getAllByRole('button', { name: 'Open files' }).length).toBeGreaterThan(1)
   })
 
-  it('with no folder yet the empty list offers to add one', () => {
+  it('with no folder yet the empty list offers to open files', () => {
     useStore.setState({ clips: [], settings: { roots: [], steps: { volume: 5, rating: 1, progress: 5 } } as unknown as Settings })
     view()
-    const add = screen.getAllByRole('button', { name: 'Add folder' })
+    const add = screen.getAllByRole('button', { name: 'Open files' })
     fireEvent.click(add[add.length - 1])
-    expect(controller.addRoot).toHaveBeenCalled()
+    expect(controller.openFiles).toHaveBeenCalled()
   })
 })
 

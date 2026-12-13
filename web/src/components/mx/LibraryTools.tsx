@@ -1,6 +1,6 @@
 import { useRef } from 'react'
 import { ArrowDown, ArrowDownAZ, ArrowUp, Clock, FolderPlus, Search, Star, X } from 'lucide-react'
-import { addRoot, removeRoot } from '@/app/controller'
+import { openFiles, removeRoot } from '@/app/controller'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Slider } from '@/components/ui/slider'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -78,11 +78,11 @@ export function LibraryTools() {
         ))}
         <Tooltip>
           <TooltipTrigger asChild>
-            <button type="button" aria-label={t('addFolder')} onClick={() => void addRoot()} className="grid h-6 w-7 place-items-center rounded-full bg-key text-muted-foreground hover:text-foreground">
+            <button type="button" aria-label={t('openFiles')} onClick={() => void openFiles()} className="grid h-6 w-7 place-items-center rounded-full bg-key text-muted-foreground hover:text-foreground">
               <FolderPlus className="size-3.5" />
             </button>
           </TooltipTrigger>
-          <TooltipContent>{t('addFolder')}</TooltipContent>
+          <TooltipContent>{t('openFiles')}</TooltipContent>
         </Tooltip>
       </div>
     </div>

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { ExternalLink, FilterX, FolderPlus, FolderSearch, Plus, SearchX, Star, Trash2 } from 'lucide-react'
-import { addRoot, deleteClip, openPath, revealClip } from '@/app/controller'
+import { deleteClip, openFiles, openPath, revealClip } from '@/app/controller'
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
@@ -85,7 +85,7 @@ export function LibraryPane() {
                 <Key size="sm" tip={t('clearFilters')} onClick={() => setView({ text: '', minRating: 0 })}><FilterX /></Key>
               </div>
             ) : (
-              <Key tip={t('addFolder')} onClick={() => void addRoot()}><FolderPlus /></Key>
+              <Key tip={t('openFiles')} onClick={() => void openFiles()}><FolderPlus /></Key>
             )}
           </div>
         )}

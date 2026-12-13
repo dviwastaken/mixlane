@@ -24,7 +24,7 @@ it('boots into an empty tab with a closed library, recent clips and a disabled t
   expect(screen.getByRole('separator')).toHaveAttribute('aria-valuenow', '124') // the mixer starts at its smallest height
   act(() => useUi.getState().setLibraryOpen(true))
   expect(await screen.findByText('Apex')).toBeInTheDocument()
-  expect(screen.getByRole('button', { name: 'Open files' })).toBeInTheDocument()
+  expect(screen.getAllByRole('button', { name: 'Open files' }).length).toBeGreaterThan(1) // top bar, stage, library
   expect(screen.getByRole('button', { name: 'last.mp4' })).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Play / pause' })).toBeDisabled()
   await waitFor(() => expect(document.documentElement.lang).toBe('en'))
