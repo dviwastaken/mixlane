@@ -1,4 +1,4 @@
-# Mixlane
+﻿# Mixlane
 
 Review multi-track clips (ShadowPlay, OBS, ...) with **every audio track playing at once**,
 each with its own volume, then export a mixed copy that fits a size limit.
@@ -32,7 +32,7 @@ If you only install it on your own machines, fetch it with the GitHub CLI instea
 internet-origin mark and SmartScreen stays quiet:
 
 ```powershell
-gh release download v1.0.0 -R dviwastaken/mixlane -p "*.exe"
+gh release download v1.1.0 -R dviwastaken/mixlane -p "*.exe"
 ```
 
 To build the installer yourself: `npm run dist:win` (output in `release/`). The app icon is drawn by
