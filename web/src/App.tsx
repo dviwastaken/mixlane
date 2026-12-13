@@ -19,7 +19,8 @@ import { cn } from '@/lib/utils'
 import { useUi } from '@/store/ui'
 
 const LIB = { def: 264, min: 190, snap: 120 }
-const DESK = { def: 292, min: 124 }
+// the desk starts at its smallest height until the user drags it (then the chosen height is remembered)
+const DESK = { def: 124, min: 124 }
 
 export default function App() {
   const t = useT()

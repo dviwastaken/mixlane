@@ -29,9 +29,20 @@ export function valueFromKey(key: string, value: number, step: number): number |
   }
 }
 
-/** Display name of a track: its title, else its language, else "Track n". */
-export function trackName(a: { title: string | null; lang: string | null }, i: number, trackLabel: string): string {
-  return a.title?.trim() || a.lang?.toUpperCase() || `${trackLabel} ${i + 1}`
+/** Localised names for the two tracks recorders label themselves (ShadowPlay: "System sounds", "Microphone"). */
+export interface KnownTracks {
+  system: string
+  mic: string
+}
+
+/** Display name of a track: its title (system sound and microphone in the UI language), else its language, else "Track n". */
+export function trackName(a: { title: string | null; lang: string | null }, i: number, trackLabel: string, known?: KnownTracks): string {
+  const title = a.title?.trim()
+  if (title && known) {
+    if (/^(system|sistem)(\s+(sounds?|audio|sesi|sesler))?$/i.test(title)) return known.system
+    if (/^(mic|microphone|mikrofon)$/i.test(title)) return known.mic
+  }
+  return title || a.lang?.toUpperCase() || `${trackLabel} ${i + 1}`
 }
 
 /** Channel colour for track `i`, cycling through the six palette entries. */

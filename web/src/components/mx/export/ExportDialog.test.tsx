@@ -79,7 +79,7 @@ describe('opening', () => {
     expect(within(dialog()).getByLabelText('Target size (MB)')).toHaveValue(25)
     const chips = within(dialog()).getByLabelText('Tracks in mix')
     expect(chips).toHaveTextContent('Game100%')
-    expect(chips).toHaveTextContent('Mic0%')
+    expect(chips).toHaveTextContent('Microphone0%')
   })
 
   it('shows only what applies to the chosen mode and output', () => {

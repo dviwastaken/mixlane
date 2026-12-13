@@ -68,6 +68,12 @@ test('normalizeProbe', () => {
   assert.deepEqual(p.audio.map((a) => [a.index, a.title, a.lang]), [[0, 'Game', null], [1, null, 'eng']]);
 });
 
+test('normalizeProbe names tracks from the name tag and skips muxer placeholders', () => {
+  const tags = (t) => ({ codec_type: 'audio', codec_name: 'aac', channels: 2, tags: { language: 'und', handler_name: 'SoundHandle', ...t } });
+  const p = normalizeProbe({ streams: [tags({ name: 'System sounds' }), tags({ name: 'Microphone' }), tags({}), tags({ title: 'Game', name: 'x' })] });
+  assert.deepEqual(p.audio.map((a) => a.title), ['System sounds', 'Microphone', null, 'Game']);
+});
+
 test('ffmpeg + ffprobe on a generated clip', { skip: !hasFfmpeg && 'ffmpeg not installed' }, async () => {
   const info = await ffmpegInfo();
   assert.ok(info.available && info.encoders.includes('libx264'));

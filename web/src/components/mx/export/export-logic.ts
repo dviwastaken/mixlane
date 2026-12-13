@@ -1,7 +1,7 @@
 /** Pure rules of the export dialog: defaults, validation, the request sent to the server, how a result reads. */
 import { formatClock, parseTimeInput } from '@core/time.js'
 import type { AudioStream, Encoder, ExportMode, ExportSettings } from '@/lib/types'
-import { trackName } from '../mixer/fader-math'
+import { trackName, type KnownTracks } from '../mixer/fader-math'
 
 export interface ExportForm {
   clipboardOnly: boolean
@@ -151,6 +151,6 @@ export function summarize(r: ExportResult): ResultSummary {
 }
 
 /** "Game 100%" style entries for the mix the export will reproduce. */
-export function mixSummary(audio: AudioStream[], volumes: number[], trackLabel: string): { name: string; percent: number; index: number }[] {
-  return audio.map((a, i) => ({ index: i, name: trackName(a, i, trackLabel), percent: Math.round((volumes[i] ?? 0) * 100) }))
+export function mixSummary(audio: AudioStream[], volumes: number[], trackLabel: string, known?: KnownTracks): { name: string; percent: number; index: number }[] {
+  return audio.map((a, i) => ({ index: i, name: trackName(a, i, trackLabel, known), percent: Math.round((volumes[i] ?? 0) * 100) }))
 }

@@ -5,6 +5,13 @@ import { ffmpegInfo } from './ffmpeg.js';
 
 const execFileP = promisify(execFile);
 
+/** Muxer placeholders that say nothing about the track ("SoundHandle" in MP4, "Core Media Audio" from QuickTime). */
+const GENERIC_NAME = /^(sound|audio)\s*handler?$|^core media audio$/i;
+
+/** Track name: `title`, else `name` (ShadowPlay writes "System sounds" / "Microphone" there), else a non-generic handler name. */
+const trackTitle = (tags = {}) =>
+  [tags.title, tags.name, tags.handler_name].map((v) => String(v ?? '').trim()).find((v) => v && !GENERIC_NAME.test(v)) ?? null;
+
 /** Normalize ffprobe JSON. Pure, exported for tests. */
 export function normalizeProbe(json, filePath = '') {
   const streams = json.streams ?? [];
@@ -16,7 +23,7 @@ export function normalizeProbe(json, filePath = '') {
       codec: s.codec_name,
       channels: s.channels ?? 0,
       lang: s.tags?.language && s.tags.language !== 'und' ? s.tags.language : null,
-      title: s.tags?.title ?? s.tags?.handler_name ?? null,
+      title: trackTitle(s.tags),
     }));
   const fps = (() => {
     const [a, b] = String(v?.avg_frame_rate ?? '0/1').split('/').map(Number);

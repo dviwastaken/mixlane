@@ -54,7 +54,7 @@ export function Mixer({ orientation }: { orientation: Orientation }) {
   return (
     <div className="strips" role="group" aria-label={t('mixer')}>
       {audio.map((a, i) => (
-        <Strip key={i} index={i} name={trackName(a, i, t('track'))} orientation={orientation} register={(el) => (ladders.current[i] = el)} />
+        <Strip key={i} index={i} name={trackName(a, i, t('track'), { system: t('systemSound'), mic: t('microphone') })} orientation={orientation} register={(el) => (ladders.current[i] = el)} />
       ))}
     </div>
   )

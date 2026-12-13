@@ -43,6 +43,13 @@ describe('valueFromKey', () => {
 })
 
 describe('track names and colours', () => {
+  it('names the recorder tracks System sound and Microphone', () => {
+    const known = { system: 'System sound', mic: 'Microphone' }
+    expect(trackName({ title: 'System sounds', lang: null }, 0, 'Track', known)).toBe('System sound')
+    expect(trackName({ title: 'Microphone', lang: null }, 1, 'Track', known)).toBe('Microphone')
+    expect(trackName({ title: 'Game', lang: null }, 2, 'Track', known)).toBe('Game')
+  })
+
   it('title, else language, else numbered', () => {
     expect(trackName({ title: ' Game ', lang: 'eng' }, 0, 'Track')).toBe('Game')
     expect(trackName({ title: null, lang: 'eng' }, 1, 'Track')).toBe('ENG')

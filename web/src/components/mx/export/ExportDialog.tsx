@@ -68,7 +68,7 @@ function ExportBody() {
   const set = <K extends keyof ExportForm>(k: K, v: ExportForm[K]) => setForm((f) => ({ ...f, [k]: v }))
 
   const volumes = player.effectiveVolumes()
-  const mix = mixSummary(tab.media!.audio, volumes, t('track'))
+  const mix = mixSummary(tab.media!.audio, volumes, t('track'), { system: t('systemSound'), mic: t('microphone') })
   const working = starting || busy
   const twoPassOk = twoPassAllowed(form.mode, form.encoder)
 

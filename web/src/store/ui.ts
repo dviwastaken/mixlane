@@ -2,14 +2,6 @@ import { create } from 'zustand'
 
 export type Banner = { kind: 'offline' } | { kind: 'codec' } | { kind: 'ffmpeg' } | { kind: 'installing' } | { kind: 'install-failed' }
 
-const read = <T,>(key: string, d: T): T => {
-  try {
-    const v = localStorage.getItem(`mx.${key}`)
-    return v === null ? d : (JSON.parse(v) as T)
-  } catch {
-    return d
-  }
-}
 export const persist = (key: string, v: unknown) => {
   try {
     localStorage.setItem(`mx.${key}`, JSON.stringify(v))
@@ -43,17 +35,15 @@ export interface Ui {
 export const useUi = create<Ui>()((set) => ({
   busy: null,
   banner: null,
-  libraryOpen: read('libraryOpen', !window.matchMedia?.('(max-width: 899px)').matches),
+  // the library starts closed on every launch (its width is remembered, its open state is not)
+  libraryOpen: false,
   remainingMode: true,
   fullscreen: false,
   exportOpen: false,
   settingsOpen: false,
   setBusy: (busy) => set({ busy }),
   setBanner: (banner) => set({ banner }),
-  setLibraryOpen: (libraryOpen) => {
-    persist('libraryOpen', libraryOpen)
-    set({ libraryOpen })
-  },
+  setLibraryOpen: (libraryOpen) => set({ libraryOpen }),
   toggleRemaining: () => set((s) => ({ remainingMode: !s.remainingMode })),
   setFullscreen: (fullscreen) => set({ fullscreen }),
   setExportOpen: (exportOpen) => set({ exportOpen }),
