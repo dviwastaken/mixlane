@@ -113,12 +113,12 @@ test('the server exposes the update state and the install call only when updates
   let quit = 0;
   const on = await startServer({
     port: 0, token: 't', uiDir: tmp(),
-    updates: { dir, gh: fakeGh(rel('v1.2.0')), detached: () => {}, onInstall: () => quit++, timing: { delay: 10, period: 3_600_000 } },
+    updates: { dir, gh: fakeGh(rel('v9.0.0')), detached: () => {}, onInstall: () => quit++, timing: { delay: 10, period: 3_600_000 } },
   });
   try {
     assert.equal((await get(on, 'update/install', 'POST')).status, 409); // not downloaded yet
     for (let i = 0; i < 100 && (await (await get(on, 'update')).json()).status !== 'ready'; i++) await new Promise((r) => setTimeout(r, 50));
-    assert.deepEqual(await (await get(on, 'update')).json(), { status: 'ready', version: '1.2.0' });
+    assert.deepEqual(await (await get(on, 'update')).json(), { status: 'ready', version: '9.0.0' });
     assert.equal((await get(on, 'update/install', 'POST')).status, 200);
     assert.equal(quit, 1);
   } finally {
