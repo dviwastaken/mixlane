@@ -1,5 +1,6 @@
 import http from 'node:http';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { randomBytes } from 'node:crypto';
@@ -14,6 +15,7 @@ import { runExport, cleanupExports } from './exporter.js';
 import { saveDialog, folderDialog, filesDialog, recycle, revealInExplorer } from './native.js';
 import { isVideoFile } from '../core/media.js';
 import { isInside, pathKey } from './paths.js';
+import { createUpdater } from './updater.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const WEB = path.join(ROOT, 'web', 'dist');
@@ -90,10 +92,14 @@ export async function startServer({
   port = 0, host = '127.0.0.1', settings = new SettingsStore(), ratings = new RatingStore(),
   token = process.env.MIXLANE_TOKEN || randomBytes(24).toString('hex'), // fixed token lets the Vite dev server share it
   uiDir = WEB, // the built interface (web/dist); tests point it at a fixture
+  updates = null, // desktop shell only: { onInstall, ...createUpdater overrides } turns on the release check
 } = {}) {
   const jobs = new Jobs();
   const opened = new Set(); // files the user picked or opened; the only files outside the library roots we serve
   let boundPort = 0;
+  const updater = updates && createUpdater({
+    current: VERSION, dir: path.join(process.env.APPDATA ?? os.tmpdir(), 'mixlane', 'update'), ...updates,
+  });
 
   const allowed = (p) =>
     typeof p === 'string' && path.isAbsolute(p) && isVideoFile(p) &&
@@ -176,6 +182,16 @@ export async function startServer({
       const f = await ffmpegInfo({ refresh: true });
       return { available: f.available, version: f.version, encoders: f.encoders };
     },
+    'GET /api/update': async () => (updater ? { ...updater.state } : { status: 'off' }),
+    'POST /api/update/install': async () => {
+      if (!updater) throw new HttpError(404, 'no-update');
+      try {
+        updater.install();
+      } catch (e) {
+        throw new HttpError(409, e.code ?? 'no-update');
+      }
+      return { ok: true };
+    },
     'POST /api/dialog/save': async (_q, body) => ({ path: await saveDialog(body) }),
     'POST /api/dialog/folder': async () => ({ path: await folderDialog() }),
     'POST /api/dialog/files': async () => {
@@ -254,12 +270,13 @@ export async function startServer({
   });
   boundPort = server.address().port;
   try { cleanupExports(); pruneCache(); } catch { /* best effort */ }
+  updater?.start(updates.timing);
 
   return {
     url: `http://127.0.0.1:${boundPort}/`,
     token,
     server,
-    close: () => new Promise((r) => { server.closeAllConnections?.(); server.close(r); }),
+    close: () => new Promise((r) => { updater?.stop(); server.closeAllConnections?.(); server.close(r); }),
   };
 }
 

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { FolderOpen, X } from 'lucide-react'
-import { buildProxy, cancelBusy, dropFiles, installFfmpeg, loadInitial, openFiles, openPath, toggleFullscreen } from '@/app/controller'
+import { FileVideo, Folder, X } from 'lucide-react'
+import { addRoot, buildProxy, cancelBusy, dropFiles, installFfmpeg, installUpdate, loadInitial, openFiles, openPath, toggleFullscreen } from '@/app/controller'
 import { useT } from '@/i18n'
 import { baseName } from '@/store/tabs'
 import { player, videoElement } from '@/player/instance'
@@ -12,9 +12,11 @@ import { Key } from './Key'
 function Banner() {
   const t = useT()
   const banner = useUi((s) => s.banner)
-  if (!banner) return null
+  const update = useUi((s) => s.update)
+  if (!banner && !update) return null
   const [text, action, run] =
-    banner.kind === 'offline' ? [t('offline'), t('retry'), loadInitial]
+    !banner ? [`${t('updateReady')} ${update}`, t('updateNow'), installUpdate]
+    : banner.kind === 'offline' ? [t('offline'), t('retry'), loadInitial]
     : banner.kind === 'codec' ? [t('codecBanner'), t('proxyBtn'), buildProxy]
     : banner.kind === 'ffmpeg' ? [t('noFfmpeg'), t('install'), installFfmpeg]
     : banner.kind === 'install-failed' ? [t('noFfmpeg'), t('retry'), installFfmpeg]
@@ -54,9 +56,14 @@ function EmptyState() {
   const recent = useStore((s) => s.settings?.recent ?? NO_RECENT)
   return (
     <div className="absolute inset-0 flex flex-col items-center justify-center gap-6">
-      <Key tip={t('openFiles')} onClick={() => void openFiles()} className="!size-24 !rounded-3xl">
-        <FolderOpen className="!size-11" />
-      </Key>
+      <div className="flex gap-5">
+        <Key tip={t('pickFile')} onClick={() => void openFiles()} className="!size-24 !rounded-3xl">
+          <FileVideo className="!size-11" />
+        </Key>
+        <Key tip={t('pickFolder')} onClick={() => void addRoot()} className="!size-24 !rounded-3xl">
+          <Folder className="!size-11" />
+        </Key>
+      </div>
       <div className="flex max-w-[80%] flex-wrap justify-center gap-2">
         {recent.slice(0, 8).map((p) => (
           <button key={p} type="button" title={p} onClick={() => void openPath(p)} className="h-7 max-w-64 truncate rounded-full bg-key px-3 text-[13px] text-muted-foreground hover:text-foreground">

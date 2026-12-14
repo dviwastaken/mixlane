@@ -16,7 +16,8 @@ const launchFiles = filesFromArgv(process.argv.slice(1));
 const send = (files) => files.forEach((f) => win?.webContents.send('open-file', f));
 
 async function createWindow() {
-  server = await startServer({ port: 0 });
+  // a packaged app looks for a newer release; `npm run desktop` does not
+  server = await startServer({ port: 0, updates: app.isPackaged ? { onInstall: () => app.quit() } : null });
   win = new BrowserWindow({
     width: 1280, height: 800, minWidth: 720, minHeight: 480, backgroundColor: '#1f2326', autoHideMenuBar: true,
     webPreferences: {

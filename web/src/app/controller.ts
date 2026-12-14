@@ -170,6 +170,7 @@ export async function addRoot() {
     await post('/api/roots/add', { path })
     await store().loadState()
     await store().refreshLibrary()
+    ui().setLibraryOpen(true) // show what the folder added
   } catch (e) {
     fail(e)
   }
@@ -291,6 +292,27 @@ export function bindLanguage() {
 
 let started = false
 
+/** Ask the desktop shell whether a newer release has been downloaded; it checks GitHub on its own schedule. */
+export async function pollUpdate() {
+  try {
+    const s = await get<{ status: string; version?: string }>('/api/update')
+    if (s.status === 'off') return // a browser tab or a dev run: nothing to update
+    if (s.status === 'ready' && s.version) return ui().setUpdate(s.version)
+  } catch {
+    /* offline: try again */
+  }
+  setTimeout(() => void pollUpdate(), 60_000)
+}
+
+/** Close the app, install the downloaded update and start the new version. */
+export async function installUpdate() {
+  try {
+    await post('/api/update/install')
+  } catch (e) {
+    fail(e)
+  }
+}
+
 /** Load settings and the library. Fails visibly: a banner offers a retry instead of an empty window. */
 export async function loadInitial() {
   try {
@@ -326,6 +348,7 @@ export async function initController() {
   })
   await loadInitial()
   bindNativeFiles()
+  void pollUpdate()
 }
 
 // Handy in devtools and for end-to-end checks.

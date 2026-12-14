@@ -306,6 +306,41 @@ describe('first load', () => {
   }
 })
 
+describe('updates', () => {
+  afterEach(() => { vi.useRealTimers() })
+
+  it('a downloaded update shows up as soon as the shell reports it', async () => {
+    const { pollUpdate } = await import('./controller')
+    vi.useFakeTimers()
+    routes['GET /api/update'] = () => ({ status: 'downloading', version: '1.2.0' })
+    await pollUpdate()
+    expect(useUi.getState().update).toBeNull()
+    routes['GET /api/update'] = () => ({ status: 'ready', version: '1.2.0' })
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(useUi.getState().update).toBe('1.2.0')
+    const n = calls.filter((c) => c === 'GET /api/update').length
+    await vi.advanceTimersByTimeAsync(180_000)
+    expect(calls.filter((c) => c === 'GET /api/update')).toHaveLength(n) // it stops asking once ready
+  })
+
+  it('a browser tab or dev run (updates off) asks once and stays quiet', async () => {
+    const { pollUpdate } = await import('./controller')
+    vi.useFakeTimers()
+    routes['GET /api/update'] = () => ({ status: 'off' })
+    await pollUpdate()
+    await vi.advanceTimersByTimeAsync(300_000)
+    expect(calls.filter((c) => c === 'GET /api/update')).toHaveLength(1)
+    expect(useUi.getState().update).toBeNull()
+  })
+
+  it('restarting to update asks the shell to install', async () => {
+    const { installUpdate } = await import('./controller')
+    routes['POST /api/update/install'] = () => ({ ok: true })
+    await installUpdate()
+    expect(calls).toContain('POST /api/update/install')
+  })
+})
+
 describe('files from the desktop shell', () => {
   afterEach(() => { delete (window as unknown as { mixlaneNative?: unknown }).mixlaneNative })
 

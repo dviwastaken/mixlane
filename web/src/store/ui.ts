@@ -15,6 +15,8 @@ export interface Ui {
   /** 0..1 while a job runs (tracks, proxy); null when idle */
   busy: number | null
   banner: Banner | null
+  /** version of an update that is downloaded and waiting to be installed */
+  update: string | null
   libraryOpen: boolean
   /** show the remaining time instead of the total */
   remainingMode: boolean
@@ -25,6 +27,7 @@ export interface Ui {
   settingsOpen: boolean
   setBusy: (v: number | null) => void
   setBanner: (b: Banner | null) => void
+  setUpdate: (v: string | null) => void
   setLibraryOpen: (on: boolean) => void
   toggleRemaining: () => void
   setFullscreen: (on: boolean) => void
@@ -35,6 +38,7 @@ export interface Ui {
 export const useUi = create<Ui>()((set) => ({
   busy: null,
   banner: null,
+  update: null,
   // the library starts closed on every launch (its width is remembered, its open state is not)
   libraryOpen: false,
   remainingMode: true,
@@ -43,6 +47,7 @@ export const useUi = create<Ui>()((set) => ({
   settingsOpen: false,
   setBusy: (busy) => set({ busy }),
   setBanner: (banner) => set({ banner }),
+  setUpdate: (update) => set({ update }),
   setLibraryOpen: (libraryOpen) => set({ libraryOpen }),
   toggleRemaining: () => set((s) => ({ remainingMode: !s.remainingMode })),
   setFullscreen: (fullscreen) => set({ fullscreen }),
