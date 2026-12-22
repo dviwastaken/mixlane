@@ -1,6 +1,6 @@
 {
   "name": "mixlane",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Multi-track clip player: per-track volume, fast mixed export with ffmpeg.",
   "type": "module",
   "private": true,

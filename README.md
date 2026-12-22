@@ -32,7 +32,7 @@ If you only install it on your own machines, fetch it with the GitHub CLI instea
 internet-origin mark and SmartScreen stays quiet:
 
 ```powershell
-gh release download v1.2.0 -R dviwastaken/mixlane -p "*.exe"
+gh release download v1.2.1 -R dviwastaken/mixlane -p "*.exe"
 ```
 
 To build the installer yourself: `npm run dist:win` (output in `release/`). The app icon is drawn by
