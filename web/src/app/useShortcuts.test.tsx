@@ -7,7 +7,7 @@ import { useUi } from '@/store/ui'
 import type { Media, Settings } from '@/lib/types'
 import * as controller from '@/app/controller'
 
-vi.mock('@/app/controller', () => ({ step: vi.fn(), toggleFullscreen: vi.fn(), toggleLibrary: vi.fn() }))
+vi.mock('@/app/controller', () => ({ step: vi.fn(), toggleFullscreen: vi.fn(), toggleLibrary: vi.fn(), openExport: vi.fn() }))
 
 const media = { path: 'a', duration: 6, size: 1, container: null, video: null, audio: [] } as Media
 const Host = () => { useShortcuts(); return <input data-testid="field" /> }
@@ -43,7 +43,7 @@ it('default keys run their actions', () => {
   press('BracketRight')
   expect(player.setRate).toHaveBeenCalled()
   press('KeyE', { ctrlKey: true })
-  expect(useUi.getState().exportOpen).toBe(true)
+  expect(controller.openExport).toHaveBeenCalled()
 })
 
 it('seek length follows the progress step setting', () => {

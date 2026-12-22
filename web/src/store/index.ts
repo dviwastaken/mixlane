@@ -21,6 +21,8 @@ export interface Store {
   nextId: number
 
   loadState: () => Promise<AppState>
+  /** version and usable encoders: slow to find out, so only the export needs to wait for it */
+  loadEncoders: () => Promise<void>
   saveSettings: (patch: Partial<Settings> | Record<string, unknown>) => Promise<Settings>
   refreshLibrary: () => Promise<void>
   setView: (patch: Partial<LibraryView>) => void
@@ -51,9 +53,15 @@ export const useStore = create<Store>()((set, getState) => ({
 
   loadState: async () => {
     const s = await get<AppState>('/api/state')
-    set({ ready: true, version: s.version, platform: s.platform, settings: s.settings, ffmpeg: s.ffmpeg })
+    set((old) => ({
+      ready: true, version: s.version, platform: s.platform, settings: s.settings,
+      // an answer that left before the encoders were known must not undo them
+      ffmpeg: s.ffmpeg.available && !s.ffmpeg.version && old.ffmpeg.version ? old.ffmpeg : s.ffmpeg,
+    }))
     return s
   },
+
+  loadEncoders: async () => set({ ffmpeg: await get<Ffmpeg>('/api/ffmpeg') }),
 
   saveSettings: async (patch) => {
     const settings = await put<Settings>('/api/settings', patch)
@@ -63,6 +71,8 @@ export const useStore = create<Store>()((set, getState) => ({
 
   refreshLibrary: async () => {
     const lib = await get<Library>('/api/library')
+    // read again on every window focus and usually the same: keep the old list then, so nothing is drawn again
+    if (JSON.stringify(lib.clips) === JSON.stringify(getState().clips)) lib.clips = getState().clips
     const ratings = new Map(lib.clips.map((c) => [c.path, c.rating]))
     set((s) => ({
       clips: lib.clips,

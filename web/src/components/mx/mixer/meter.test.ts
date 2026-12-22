@@ -47,6 +47,10 @@ describe('follow', () => {
     expect(v).toBeCloseTo(0.6, 3)
     expect(v).toBeLessThanOrEqual(0.6)
   })
+  it('one long step moves as far as the short ones it stands for', () => {
+    expect(follow(1, 0, false, 2)).toBeCloseTo(follow(follow(1, 0), 0))
+    expect(follow(0, 1, false, 3)).toBeCloseTo(follow(follow(follow(0, 1), 1), 1))
+  })
   it('reduced motion jumps straight to the target', () => {
     expect(follow(0.9, 0.1, true)).toBe(0.1)
   })

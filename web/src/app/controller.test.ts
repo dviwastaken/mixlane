@@ -4,7 +4,7 @@ import { useStore } from '@/store'
 import { useUi } from '@/store/ui'
 import { setLang } from '@/i18n'
 import type { Clip, Media } from '@/lib/types'
-import { activate, addRoot, bindNativeFiles, closeTab, deleteClip, loadInitial, newEmptyTab, openPath, removeRoot, revealClip, setRating, step } from './controller'
+import { activate, addRoot, bindNativeFiles, closeTab, deleteClip, loadInitial, newEmptyTab, openExport, openPath, removeRoot, revealClip, setRating, step } from './controller'
 
 vi.mock('sonner', () => ({ toast: vi.fn() }))
 
@@ -56,6 +56,29 @@ afterEach(() => {
 
 const tabs = () => useStore.getState().tabs
 const loadArg = () => vi.mocked(player.load).mock.calls.at(-1)![0]
+
+describe('opening the export', () => {
+  it('waits for the encoders the first time, and only then', async () => {
+    let answer!: (f: unknown) => void
+    const slow = new Promise((r) => (answer = r))
+    routes['GET /api/ffmpeg'] = () => ({ ok: true, status: 200, json: () => slow })
+    const first = openExport()
+    expect(useUi.getState().exportOpen).toBe(false)
+    answer({ available: true, version: '7', encoders: ['libx264', 'h264_nvenc'] })
+    await first
+    expect(useUi.getState().exportOpen).toBe(true)
+    expect(useStore.getState().ffmpeg.encoders).toContain('h264_nvenc')
+    useUi.setState({ exportOpen: false })
+    void openExport()
+    expect(useUi.getState().exportOpen).toBe(true)
+    expect(calls.filter((c) => c === 'GET /api/ffmpeg')).toHaveLength(1)
+  })
+
+  it('opens even when they cannot be read', async () => {
+    await openExport()
+    expect(useUi.getState().exportOpen).toBe(true)
+  })
+})
 
 describe('opening a clip', () => {
   it('a multi-track clip gets its tracks extracted, then loads with one url per track', async () => {

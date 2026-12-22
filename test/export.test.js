@@ -13,6 +13,7 @@ import { hasFfmpeg, sampleClip } from './helpers.js';
 const skip = !hasFfmpeg && 'ffmpeg not installed';
 const ctx = () => ({ signal: new AbortController().signal, setProgress() {}, setMessage() {} });
 const outDir = fs.mkdtempSync(path.join(os.tmpdir(), 'mlout-'));
+process.env.MIXLANE_TMP = path.join(outDir, 'tmp'); // not the cache of the installed app
 const noCopy = { copy: async () => {} };
 
 /** mean_volume (dB) of the first audio stream, via volumedetect (prints on stderr). */
@@ -108,15 +109,33 @@ test('export: cancel stops ffmpeg and leaves no partial file', { skip }, async (
   assert.ok(!fs.existsSync(`${out}.part.mp4`));
 });
 
-test('extractTracks: one playable file per audio stream, reused on 2nd call', { skip }, async () => {
-  const src = sampleClip();
-  const a = await extractTracks(src, 3, ctx());
-  assert.equal(a.tracks.length, 3);
-  const f = path.join(os.tmpdir(), 'mixlane', 'cache', a.key, 'a1.webm');
+/** A remix of the sample clip: one entry of ffmpeg options per audio track. */
+function clipWith(name, tracks) {
+  const src = path.join(outDir, name);
+  const made = spawnSync(findBinary('ffmpeg'), ['-v', 'error', '-y', '-i', sampleClip(), '-map', '0:v', ...tracks.flatMap((_, i) => ['-map', `0:a:${i}`]),
+    '-c:v', 'copy', ...tracks.flatMap((opts, i) => Object.entries(opts).flatMap(([k, v]) => [`-${k}:a:${i}`, v])), src], { windowsHide: true });
+  assert.equal(made.status, 0, String(made.stderr));
+  return src;
+}
+const cached = (key, file) => path.join(process.env.MIXLANE_TMP, 'cache', key, file);
+
+test('extractTracks: stereo AAC is copied to one playable file per stream, reused on 2nd call', { skip }, async () => {
+  const src = clipWith('stereo.mkv', [{ c: 'aac', ac: '2' }, { c: 'aac', ac: '2' }]);
+  const a = await extractTracks(src, 2, ctx());
+  assert.deepEqual(a.tracks, [{ index: 0, file: 'a0.m4a' }, { index: 1, file: 'a1.m4a' }]);
+  const f = cached(a.key, 'a1.m4a');
   const p = await probe(f);
   assert.equal(p.audio.length, 1);
-  assert.equal(p.audio[0].codec, 'opus');
+  assert.equal(p.audio[0].codec, 'aac');
+  assert.ok(Math.abs(p.duration - 6) < 0.1);
   const t0 = fs.statSync(f).mtimeMs;
-  await extractTracks(src, 3, ctx());
+  assert.deepEqual(await extractTracks(src, 2, ctx()), a);
   assert.equal(fs.statSync(f).mtimeMs, t0);
+});
+
+test('extractTracks: mono and formats the browser cannot play become opus, next to a copied track', { skip }, async () => {
+  const src = clipWith('mixed.mkv', [{ c: 'aac', ac: '2' }, { c: 'ac3', ac: '2' }, { c: 'aac', ac: '1' }]);
+  const a = await extractTracks(src, 3, ctx());
+  assert.deepEqual(a.tracks.map((t) => t.file), ['a0.m4a', 'a1.webm', 'a2.webm']);
+  for (const f of ['a1.webm', 'a2.webm']) assert.equal((await probe(cached(a.key, f))).audio[0].codec, 'opus');
 });

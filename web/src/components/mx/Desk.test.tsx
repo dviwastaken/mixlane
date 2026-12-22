@@ -2,13 +2,12 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { Desk } from './Desk'
 import { useStore } from '@/store'
-import { useUi } from '@/store/ui'
 import { setLang } from '@/i18n'
 import { player } from '@/player/instance'
 import type { Media, Settings } from '@/lib/types'
 import * as controller from '@/app/controller'
 
-vi.mock('@/app/controller', () => ({ step: vi.fn(), setRating: vi.fn().mockResolvedValue(undefined), toggleFullscreen: vi.fn() }))
+vi.mock('@/app/controller', () => ({ step: vi.fn(), setRating: vi.fn().mockResolvedValue(undefined), toggleFullscreen: vi.fn(), openExport: vi.fn() }))
 
 const media = { path: 'a', duration: 6, size: 1, container: null, video: null, audio: [] } as Media
 const view = () => render(<TooltipProvider><Desk /></TooltipProvider>)
@@ -103,14 +102,12 @@ describe('compact mode', () => {
 
 describe('export key', () => {
   it('is disabled without a clip and opens the export dialog with one', () => {
-    useUi.setState({ exportOpen: false })
     const { unmount } = view()
     expect(screen.getByRole('button', { name: 'Export' })).toBeDisabled()
     unmount()
     withClip()
     view()
     fireEvent.click(screen.getByRole('button', { name: 'Export' }))
-    expect(useUi.getState().exportOpen).toBe(true)
-    useUi.setState({ exportOpen: false })
+    expect(controller.openExport).toHaveBeenCalled()
   })
 })

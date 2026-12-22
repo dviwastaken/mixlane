@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { memo, useState } from 'react'
 import { ExternalLink, FilterX, FolderPlus, FolderSearch, Plus, SearchX, Star, Trash2 } from 'lucide-react'
 import { deleteClip, openFiles, openPath, revealClip } from '@/app/controller'
 import {
@@ -12,7 +12,8 @@ import { selectActiveTab, useStore, useVisibleGroups } from '@/store'
 import { Key } from './Key'
 import { LibraryTools } from './LibraryTools'
 
-function ClipRow({ clip, active, onDelete }: { clip: Clip; active: boolean; onDelete: (c: Clip) => void }) {
+/** Memoised: opening a clip redraws two rows, not the whole library. */
+const ClipRow = memo(function ClipRow({ clip, active, onDelete }: { clip: Clip; active: boolean; onDelete: (c: Clip) => void }) {
   const t = useT()
   return (
     <ContextMenu>
@@ -54,7 +55,7 @@ function ClipRow({ clip, active, onDelete }: { clip: Clip; active: boolean; onDe
       </ContextMenuContent>
     </ContextMenu>
   )
-}
+})
 
 /** The clips of every library folder, with search, sort, rating filter and per-clip actions. */
 export function LibraryPane() {

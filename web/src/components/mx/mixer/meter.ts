@@ -18,8 +18,11 @@ export const litSegments = (norm: number): number => Math.round(Math.max(0, Math
 export type SegmentKind = 'g' | 'a' | 'r'
 export const segmentKind = (k: number): SegmentKind => (k >= RED_AT ? 'r' : k >= AMBER_AT ? 'a' : 'g')
 
-/** Fast attack, slower release, so a peak is seen and then falls. `reduced` skips the easing. */
-export function follow(current: number, target: number, reduced = false): number {
+/**
+ * Fast attack, slower release, so a peak is seen and then falls. `reduced` skips the easing.
+ * `frames`: how many 60 Hz frames went by, so the ladder moves the same on every screen.
+ */
+export function follow(current: number, target: number, reduced = false, frames = 1): number {
   if (reduced) return target
-  return current + (target - current) * (target > current ? 0.55 : 0.12)
+  return target + (current - target) * (1 - (target > current ? 0.55 : 0.12)) ** frames
 }

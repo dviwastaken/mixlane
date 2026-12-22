@@ -41,15 +41,20 @@ export interface JobWatch<R> {
   stop: () => void
 }
 
-/** Poll a job until it leaves `running`. onProgress fires on every poll while watching. */
+/**
+ * Poll a job until it leaves `running`. onProgress fires on every poll while watching. The first polls come quickly,
+ * then ever slower up to `intervalMs`: splitting tracks is often done in a tenth of a second.
+ */
 export function watchJob<R = unknown>(jobId: string, onProgress?: (job: Job<R>) => void, intervalMs = 250): JobWatch<R> {
   let stopped = false
+  let pause = Math.min(20, intervalMs)
   const promise = (async () => {
     for (;;) {
       const job = await get<Job<R>>(`/api/job/${jobId}`)
       if (!stopped) onProgress?.(job)
       if (job.status !== 'running' || stopped) return job
-      await new Promise((r) => setTimeout(r, intervalMs))
+      await new Promise((r) => setTimeout(r, pause))
+      pause = Math.min(intervalMs, pause * 1.5)
       if (stopped) return job // no further request once stopped
     }
   })()

@@ -18,28 +18,54 @@ export function findBinary(name) {
   return null;
 }
 
-const HW = ['h264_nvenc', 'h264_qsv', 'h264_amf'];
-let cached = null;
+let paths = null;
 
-/** { available, version, ffmpeg, ffprobe, encoders } ; encoders lists only usable h264 encoders. */
-export async function ffmpegInfo({ refresh = false } = {}) {
-  if (cached && !refresh) return cached;
+/** Where the two programs are, without running them: all that opening a clip needs to know. */
+export function ffmpegPaths() {
+  if (paths?.available) return paths;
   const ffmpeg = findBinary('ffmpeg');
   const ffprobe = findBinary('ffprobe');
-  if (!ffmpeg || !ffprobe) {
-    return (cached = { available: false, version: null, ffmpeg, ffprobe, encoders: [] });
+  return (paths = { ffmpeg, ffprobe, available: !!(ffmpeg && ffprobe) });
+}
+
+const HW = ['h264_nvenc', 'h264_qsv', 'h264_amf'];
+let detecting = null;
+let detected = null;
+
+/** The last finished ffmpegInfo(), or null while nobody has asked for it yet. */
+export const ffmpegDetected = () => detected;
+
+/**
+ * { available, version, ffmpeg, ffprobe, encoders } ; encoders lists only usable h264 encoders.
+ * Runs ffmpeg several times (about half a second), so nothing on the way to playing a clip may wait for it.
+ */
+export function ffmpegInfo({ refresh = false } = {}) {
+  if (refresh) paths = detecting = null;
+  if (!detecting) {
+    const mine = detect().then((info) => {
+      if (detecting === mine) detected = info;
+      if (!info.available) detecting = null; // look again next time: it may have been installed meanwhile
+      return info;
+    });
+    detecting = mine;
   }
+  return detecting;
+}
+
+async function detect() {
+  const { available, ffmpeg, ffprobe } = ffmpegPaths();
+  const none = { available: false, version: null, ffmpeg, ffprobe, encoders: [] };
+  if (!available) return none;
   try {
-    const { stdout } = await execFileP(ffmpeg, ['-hide_banner', '-version'], { windowsHide: true });
-    const version = /version (\S+)/.exec(stdout)?.[1] ?? 'unknown';
-    const { stdout: enc } = await execFileP(ffmpeg, ['-hide_banner', '-encoders'], { windowsHide: true, maxBuffer: 8e6 });
-    const listed = new Set([...enc.matchAll(/^\s*V\S*\s+(\S+)/gm)].map((m) => m[1]));
+    // without -hide_banner the version is printed (to stderr) by the same run
+    const { stdout, stderr } = await execFileP(ffmpeg, ['-encoders'], { windowsHide: true, maxBuffer: 8e6 });
+    const version = /version (\S+)/.exec(stderr)?.[1] ?? 'unknown';
+    const listed = new Set([...stdout.matchAll(/^\s*V\S*\s+(\S+)/gm)].map((m) => m[1]));
     const candidates = ['libx264', ...HW].filter((e) => listed.has(e));
-    const encoders = [];
-    for (const e of candidates) if (e === 'libx264' || (await canEncode(ffmpeg, e))) encoders.push(e);
-    return (cached = { available: true, version, ffmpeg, ffprobe, encoders });
+    const usable = await Promise.all(candidates.map((e) => e === 'libx264' || canEncode(ffmpeg, e)));
+    return { available: true, version, ffmpeg, ffprobe, encoders: candidates.filter((_, i) => usable[i]) };
   } catch {
-    return (cached = { available: false, version: null, ffmpeg, ffprobe, encoders: [] });
+    return none;
   }
 }
 
@@ -63,7 +89,7 @@ async function canEncode(ffmpeg, encoder) {
  * opts: { duration, onProgress(0..1), signal }. Resolves { code, stderrTail } ; rejects on spawn failure.
  */
 export async function runFfmpeg(args, { duration = 0, onProgress, signal } = {}) {
-  const info = await ffmpegInfo();
+  const info = ffmpegPaths();
   if (!info.available) throw new Error('ffmpeg-missing');
   return new Promise((resolve, reject) => {
     const child = spawn(info.ffmpeg, args, { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });

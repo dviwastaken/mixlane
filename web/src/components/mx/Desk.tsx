@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Download, ListEnd, ListStart, Maximize, Minimize, Pause, Play, Repeat, SkipBack, SkipForward, Star } from 'lucide-react'
-import { setRating, step, toggleFullscreen } from '@/app/controller'
+import { openExport, setRating, step, toggleFullscreen } from '@/app/controller'
 import { usePlayer } from '@/hooks/use-player'
 import { useT } from '@/i18n'
 import { player } from '@/player/instance'
@@ -27,7 +27,6 @@ export function Desk() {
   const saveSettings = useStore((s) => s.saveSettings)
   const playing = usePlayer((p) => p.playing, ['state'])
   const fullscreen = useUi((s) => s.fullscreen)
-  const setExportOpen = useUi((s) => s.setExportOpen)
   const stepRating = useStore((s) => s.settings?.steps.rating ?? 1)
   const [live, setLive] = useState<number | null>(null)
   const root = useRef<HTMLElement>(null)
@@ -74,7 +73,7 @@ export function Desk() {
           {shown}
         </span>
         </div>
-        <Key light tip={t('export')} disabled={!hasClip} onClick={() => setExportOpen(true)}><Download /></Key>
+        <Key light tip={t('export')} disabled={!hasClip} onClick={() => void openExport()}><Download /></Key>
       </div>
     </section>
   )

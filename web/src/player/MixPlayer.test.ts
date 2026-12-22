@@ -19,7 +19,9 @@ class FakeContext {
   createAnalyser() { return new FakeNode() }
   createDynamicsCompressor() { return new FakeNode() }
   createMediaElementSource() { this.sources++; return new FakeNode() }
-  resume() { return Promise.resolve() }
+  resume() { this.state = 'running'; return Promise.resolve() }
+  suspend() { this.state = 'suspended'; return Promise.resolve() }
+  state = 'running'
 }
 
 const media = (n: number): Media => ({
@@ -107,6 +109,25 @@ describe('MixPlayer mixing', () => {
     const before = ctx.sources
     await player.load({ media: media(1), videoUrl: null, trackUrls: null })
     expect(ctx.sources).toBe(before)
+  })
+
+  it('the audio engine sleeps a while after pausing and wakes on play', async () => {
+    vi.useFakeTimers()
+    try {
+      await loadMulti()
+      const ctx = player.ctx as unknown as FakeContext
+      player.pause()
+      vi.advanceTimersByTime(1000)
+      expect(ctx.state).toBe('running') // the meters still fall
+      vi.advanceTimersByTime(1000)
+      expect(ctx.state).toBe('suspended')
+      await player.play()
+      expect(ctx.state).toBe('running')
+      vi.advanceTimersByTime(5000)
+      expect(ctx.state).toBe('running')
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('on() subscribes and unsubscribes', async () => {

@@ -11,6 +11,10 @@ import { clampVolume, effectiveVolumes } from './mix'
 
 const SYNC_MS = 200
 const DRIFT_S = 0.15
+/** After this long without playing the audio engine sleeps; the meters have fallen to zero by then. */
+const SLEEP_MS = 1500
+/** Samples per meter reading: 43 ms at 48 kHz, more than the time between two readings, so no peak is missed. */
+const METER_SAMPLES = 2048
 
 export type PlayerMode = 'none' | 'single' | 'multi'
 export type PlayerEventType = 'time' | 'state' | 'rate' | 'mix' | 'loaded' | 'videoerror' | 'trackerror' | 'ended'
@@ -44,7 +48,8 @@ export class MixPlayer extends EventTarget {
   timer: ReturnType<typeof setInterval> | null = null
   vSrc: MediaElementAudioSourceNode | null = null
   master: GainNode | null = null
-  #buf = new Float32Array(512)
+  #buf = new Float32Array(METER_SAMPLES)
+  #sleep: ReturnType<typeof setTimeout> | undefined
 
   constructor(video: HTMLVideoElement) {
     super()
@@ -135,7 +140,7 @@ export class MixPlayer extends EventTarget {
     const wire = (source: AudioNode, i: number) => {
       const g = ctx.createGain()
       const an = ctx.createAnalyser()
-      an.fftSize = 512
+      an.fftSize = METER_SAMPLES
       an.smoothingTimeConstant = 0.6
       source.connect(g).connect(an).connect(this.master!)
       this.gains[i] = g
@@ -242,6 +247,7 @@ export class MixPlayer extends EventTarget {
 
   async play(): Promise<void> {
     if (this.mode === 'none') return
+    clearTimeout(this.#sleep)
     await this.ctx!.resume()
     this.playing = true
     if (this.videoOk && this.hasVideo) {
@@ -266,7 +272,16 @@ export class MixPlayer extends EventTarget {
     if (this.timer) clearInterval(this.timer)
     this.video.pause()
     this.audios.forEach((a) => a.pause())
+    this.#rest()
     this.#emit('state')
+  }
+
+  /** An idle audio context keeps mixing silence: suspend it until the next play(). */
+  #rest() {
+    clearTimeout(this.#sleep)
+    this.#sleep = setTimeout(() => {
+      if (!this.playing) void this.ctx?.suspend()
+    }, SLEEP_MS)
   }
 
   toggle(): Promise<void> | void {
@@ -307,6 +322,7 @@ export class MixPlayer extends EventTarget {
     this.audios.forEach((a) => a.pause())
     if (this.timer) clearInterval(this.timer)
     this.playing = false
+    this.#rest()
     this.#emit('state')
     this.#emit('ended')
   }

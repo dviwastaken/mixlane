@@ -16,7 +16,8 @@ const media = { path: 'a', duration: 6, size: 1, container: null, video: null, a
 const view = (o: 'vertical' | 'horizontal' = 'vertical') => render(<TooltipProvider><Mixer orientation={o} /></TooltipProvider>)
 
 let frames: FrameRequestCallback[]
-const runFrame = () => act(() => { const f = frames.splice(0); f.forEach((cb) => cb(0)) })
+// one reading of the meters, then the wait before the next one
+const runFrame = () => act(() => { const f = frames.splice(0); f.forEach((cb) => cb(0)); if (vi.isFakeTimers()) vi.advanceTimersByTime(40) })
 
 beforeEach(() => {
   setLang('en')
@@ -117,6 +118,8 @@ describe('strips', () => {
 })
 
 describe('level ladders', () => {
+  beforeEach(() => { vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }) })
+  afterEach(() => { vi.useRealTimers() })
   const lit = (i: number) => [...document.querySelectorAll('.ladder')[i].children].map((c) => c.className)
 
   it('light up from the analyser peak, amber from 14 and red from 17', () => {
@@ -164,6 +167,17 @@ describe('level ladders', () => {
     view()
     runFrame()
     expect(lit(0).filter(Boolean)).toHaveLength(17) // -6.02 dB on the -48..0 dB scale: 87.4 % of 20 segments
+  })
+
+  it('reads the meters about 30 times a second, not once per screen refresh', () => {
+    const level = vi.spyOn(player, 'level').mockReturnValue(0.5)
+    view()
+    act(() => frames.splice(0).forEach((cb) => cb(0)))
+    expect(level).toHaveBeenCalledTimes(3)
+    act(() => { vi.advanceTimersByTime(10) })
+    expect(frames).toHaveLength(0)
+    act(() => { vi.advanceTimersByTime(20) })
+    expect(frames).toHaveLength(1)
   })
 
   it('stop animating when the mixer goes away', () => {

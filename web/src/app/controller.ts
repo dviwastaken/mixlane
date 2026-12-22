@@ -204,6 +204,12 @@ export async function deleteClip(clip: Clip) {
   }
 }
 
+/** Open the export dialog; it needs the list of encoders, which is normally there by now. */
+export async function openExport() {
+  if (!store().ffmpeg.version) await store().loadEncoders().catch(() => {})
+  ui().setExportOpen(true)
+}
+
 export const cancelBusy = () => current?.cancel()
 
 export function step(direction: 'forward' | 'backward') {
@@ -357,6 +363,7 @@ export async function initController() {
     if (store().settings) store().refreshLibrary().catch(() => {})
   })
   await loadInitial()
+  setTimeout(() => void store().loadEncoders().then(syncFfmpegBanner, () => {}), 4000) // not while the first clip starts
   void pollUpdate()
 }
 

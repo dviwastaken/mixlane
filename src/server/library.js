@@ -46,6 +46,8 @@ export async function scanRoots(roots, ratings) {
     } catch {
       return;
     }
+    const folder = path.relative(root, dir).split(path.sep).join('/');
+    const files = [];
     for (const e of entries) {
       const full = path.join(dir, e.name);
       if (e.isDirectory()) {
@@ -54,16 +56,14 @@ export async function scanRoots(roots, ratings) {
         const key = pathKey(full);
         if (seen.has(key)) continue;
         seen.add(key);
-        try {
-          const st = await fsp.stat(full);
-          clips.push({
-            path: full, name: e.name, root,
-            folder: path.relative(root, dir).split(path.sep).join('/'),
-            size: st.size, mtimeMs: st.mtimeMs, rating: ratings.get(full),
-          });
-        } catch { /* vanished */ }
+        files.push({ full, name: e.name });
       }
     }
+    const stats = await Promise.all(files.map((f) => fsp.stat(f.full).catch(() => null))); // null: vanished
+    files.forEach(({ full, name }, i) => {
+      const st = stats[i];
+      if (st) clips.push({ path: full, name, root, folder, size: st.size, mtimeMs: st.mtimeMs, rating: ratings.get(full) });
+    });
   }
   for (const r of roots) await walk(r, r, 0);
   return clips;

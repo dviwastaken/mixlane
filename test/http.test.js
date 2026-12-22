@@ -10,6 +10,7 @@ import { hasFfmpeg, sampleClip } from './helpers.js';
 
 const skip = !hasFfmpeg && 'ffmpeg not installed';
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mlhttp-'));
+process.env.MIXLANE_TMP = path.join(dir, 'tmp'); // not the cache of the installed app
 const srv = await startServer({
   settings: new SettingsStore(path.join(dir, 's.json')), ratings: new RatingStore(path.join(dir, 'r.json')),
 });
@@ -87,6 +88,43 @@ test('tracks job end to end, then the browser-facing track file', { skip }, asyn
   const r = await fetch(`${srv.url}cache/${job.result.key}/a2.webm?t=${srv.token}`);
   assert.equal(r.status, 200);
   assert.equal(r.headers.get('content-type'), 'audio/webm');
+});
+
+test('the state answers without running ffmpeg; the encoders have their own call', { skip }, async () => {
+  const state = await (await call('GET', '/api/state')).json();
+  assert.equal(state.ffmpeg.available, true);
+  const f = await (await call('GET', '/api/ffmpeg')).json();
+  assert.ok(f.version && f.encoders.includes('libx264'));
+  assert.deepEqual((await (await call('GET', '/api/state')).json()).ffmpeg, f);
+});
+
+test('a clip can be prepared before the page asks for it', { skip }, async () => {
+  const jobId = await srv.prepare(sampleClip());
+  assert.equal((await call('GET', `/api/job/${jobId}`)).status, 200);
+  assert.equal(await srv.prepare(path.join(dir, 'missing.mkv')), null);
+});
+
+test('a dropped media request closes the file', async () => {
+  const lib = path.join(dir, 'big');
+  fs.mkdirSync(lib, { recursive: true });
+  const file = path.join(lib, 'big.mkv');
+  fs.writeFileSync(file, Buffer.alloc(40_000_000));
+  await call('POST', '/api/roots/add', { path: lib });
+  const opened = [];
+  const real = fs.createReadStream;
+  fs.createReadStream = (...a) => { const s = real(...a); opened.push(s); return s; };
+  try {
+    const ac = new AbortController();
+    const r = await fetch(`${srv.url}media?path=${encodeURIComponent(file)}&t=${srv.token}`, { signal: ac.signal });
+    await r.body.getReader().read();
+    ac.abort();
+    for (let i = 0; i < 100 && !opened[0].closed; i++) await new Promise((done) => setTimeout(done, 20));
+    assert.equal(opened.length, 1);
+    assert.equal(opened[0].closed, true);
+  } finally {
+    fs.createReadStream = real;
+    await call('POST', '/api/roots/remove', { path: lib });
+  }
 });
 
 test('export through the API', { skip }, async () => {

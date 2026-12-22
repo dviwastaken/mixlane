@@ -5,9 +5,10 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { randomBytes } from 'node:crypto';
 import { spawn } from 'node:child_process';
+import { pipeline } from 'node:stream';
 import { SettingsStore } from './settings.js';
 import { RatingStore, scanRoots } from './library.js';
-import { ffmpegInfo } from './ffmpeg.js';
+import { ffmpegDetected, ffmpegInfo, ffmpegPaths } from './ffmpeg.js';
 import { probe } from './probe.js';
 import { Jobs, JobError } from './jobs.js';
 import { extractTracks, makeProxy, cacheFile, CACHE_FILE, CACHE_KEY, pruneCache } from './tracks.js';
@@ -23,7 +24,7 @@ const VERSION = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf
 
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
-  '.svg': 'image/svg+xml', '.json': 'application/json', '.woff': 'font/woff', '.woff2': 'font/woff2', '.png': 'image/png', '.ico': 'image/x-icon', '.webm': 'audio/webm', '.mp4': 'video/mp4',
+  '.svg': 'image/svg+xml', '.json': 'application/json', '.woff': 'font/woff', '.woff2': 'font/woff2', '.png': 'image/png', '.ico': 'image/x-icon', '.webm': 'audio/webm', '.m4a': 'audio/mp4', '.mp4': 'video/mp4',
   '.m4v': 'video/mp4', '.mkv': 'video/x-matroska', '.mov': 'video/quicktime', '.ts': 'video/mp2t',
   '.m2ts': 'video/mp2t', '.avi': 'video/x-msvideo', '.wmv': 'video/x-ms-wmv', '.mpg': 'video/mpeg', '.mpeg': 'video/mpeg',
 };
@@ -58,6 +59,12 @@ async function readJson(req) {
   }
 }
 
+const READ_CHUNK = 512 * 1024; // clips are large and local: fewer, bigger reads
+
+/** Send a file and close it when the browser drops the request, as it does on every seek (pipe() would leave it open). */
+const stream = (file, res, range = {}) =>
+  pipeline(fs.createReadStream(file, { ...range, highWaterMark: READ_CHUNK }), res, () => {});
+
 /** Serve a file with HTTP Range support (needed for seeking in <video> and <audio>). */
 function serveFile(req, res, file) {
   let st;
@@ -73,7 +80,7 @@ function serveFile(req, res, file) {
   if (!m) {
     res.writeHead(200, { ...base, 'content-length': st.size });
     if (req.method === 'HEAD') return res.end();
-    return fs.createReadStream(file).pipe(res);
+    return stream(file, res);
   }
   let start = m[1] === '' ? Math.max(0, st.size - Number(m[2])) : Number(m[1]);
   let end = m[1] === '' || m[2] === '' ? st.size - 1 : Math.min(Number(m[2]), st.size - 1);
@@ -83,7 +90,7 @@ function serveFile(req, res, file) {
   }
   res.writeHead(206, { ...base, 'content-range': `bytes ${start}-${end}/${st.size}`, 'content-length': end - start + 1 });
   if (req.method === 'HEAD') return res.end();
-  fs.createReadStream(file, { start, end }).pipe(res);
+  stream(file, res, { start, end });
 }
 
 const NOT_BUILT = '<!doctype html><meta charset="utf-8"><title>Mixlane</title><body style="font:16px system-ui;background:#1f2326;color:#cdd2c9;padding:2rem"><p>The interface is not built yet.</p><pre>npm run build</pre>';
@@ -110,14 +117,25 @@ export async function startServer({
     return p;
   };
   const register = (p) => opened.add(pathKey(p));
+  /** Split the audio tracks of a clip; asking again while it runs joins the same job. */
+  const startTracks = async (p) => {
+    const media = await probe(p);
+    const st = fs.statSync(p);
+    return jobs.start('tracks', (ctx) => extractTracks(p, media.audio.length, ctx), { key: `tracks|${pathKey(p)}|${st.mtimeMs}` });
+  };
 
   const api = {
     'GET /api/state': async () => {
-      const f = await ffmpegInfo();
+      // the version and the encoders take a while to find out: null / [] until GET /api/ffmpeg has done it
+      const f = ffmpegDetected() ?? { available: ffmpegPaths().available, version: null, encoders: [] };
       return {
         version: VERSION, platform: process.platform, settings: settings.get(),
         ffmpeg: { available: f.available, version: f.version, encoders: f.encoders },
       };
+    },
+    'GET /api/ffmpeg': async () => {
+      const f = await ffmpegInfo();
+      return { available: f.available, version: f.version, encoders: f.encoders };
     },
     'PUT /api/settings': async (_q, body) => settings.update(body),
     'GET /api/library': async () => {
@@ -143,10 +161,7 @@ export async function startServer({
     },
     'POST /api/tracks': async (_q, { path: p }) => {
       mustAllow(p);
-      const media = await probe(p);
-      const st = fs.statSync(p);
-      const jobId = jobs.start('tracks', (ctx) => extractTracks(p, media.audio.length, ctx), { key: `tracks|${pathKey(p)}|${st.mtimeMs}` });
-      return { jobId };
+      return { jobId: await startTracks(p) };
     },
     'POST /api/proxy': async (_q, { path: p }) => {
       mustAllow(p);
@@ -269,13 +284,17 @@ export async function startServer({
     server.listen(port, host, resolve);
   });
   boundPort = server.address().port;
-  try { cleanupExports(); pruneCache(); } catch { /* best effort */ }
+  setTimeout(() => {
+    try { cleanupExports(); pruneCache(); } catch { /* best effort */ }
+  }, 10_000).unref(); // housekeeping stays out of the way of the first clip
   updater?.start(updates.timing);
 
   return {
     url: `http://127.0.0.1:${boundPort}/`,
     token,
     server,
+    /** The page is about to open this clip: do the slow part while it loads. Errors surface when it really opens it. */
+    prepare: (p) => probe(p).then((media) => (media.audio.length > 1 ? startTracks(p) : null)).catch(() => null),
     close: () => new Promise((r) => { updater?.stop(); server.closeAllConnections?.(); server.close(r); }),
   };
 }

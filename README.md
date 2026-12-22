@@ -87,8 +87,8 @@ implementation of the rules. The server serves `web/dist`, nothing else.
 
 ## How it works
 
-- A browser exposes a single audio track of a container, so each track is decoded once to its own
-  Opus file (cached) and played by its own `<audio>` element through a Web Audio gain. The `<video>`
+- A browser exposes a single audio track of a container, so each track gets its own file once
+  (cached; stereo AAC is copied as it is, anything else becomes Opus) and is played by its own `<audio>` element through a Web Audio gain. The `<video>`
   element is the clock; tracks are re-synced whenever they drift more than 150 ms.
 - The exported mix is one `-filter_complex`:
   `[0:a:0]volume=1[a0];[0:a:1]volume=0.5[a1];[a0][a1]amix=inputs=2:normalize=0[m];[m]alimiter=...[mixedaudio]`.

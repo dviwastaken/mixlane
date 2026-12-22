@@ -33,10 +33,16 @@
     "directories": {
       "output": "release"
     },
+    "compression": "maximum",
+    "electronLanguages": [
+      "en-US",
+      "tr"
+    ],
     "files": [
       "electron/**",
       "src/**",
       "web/dist/**",
+      "!web/dist/**/*.woff",
       "package.json"
     ],
     "win": {

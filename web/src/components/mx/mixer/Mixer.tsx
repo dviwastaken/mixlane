@@ -6,6 +6,9 @@ import { follow, litSegments, peakToNorm, segmentKind, SEGMENTS } from './meter'
 import { trackName, type Orientation } from './fader-math'
 import { Strip } from './Strip'
 
+/** Time between two readings: 30 a second look live, and a 180 Hz screen would otherwise ask for six times that. */
+const READ_MS = 33
+
 function paint(el: HTMLElement, lit: number) {
   if (el.dataset.lit === String(lit)) return
   el.dataset.lit = String(lit)
@@ -27,25 +30,32 @@ export function Mixer({ orientation }: { orientation: Orientation }) {
     const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
     const levels = new Array<number>(count).fill(0)
     let raf = 0
-    const tick = () => {
+    let timer: ReturnType<typeof setTimeout> | undefined
+    let last = 0
+    const next = () => { raf = requestAnimationFrame(tick) }
+    const tick = (now: number) => {
       raf = 0
+      timer = undefined
+      const frames = Math.max(1, Math.min(6, (now - last) / (1000 / 60)))
+      last = now
       let alive = false
       for (let i = 0; i < count; i++) {
-        levels[i] = follow(levels[i], peakToNorm(player.level(i)), reduced)
+        levels[i] = follow(levels[i], peakToNorm(player.level(i)), reduced, frames)
         const lit = litSegments(levels[i])
         if (lit > 0) alive = true
         const el = ladders.current[i]
         if (el) paint(el, lit)
       }
-      if (player.playing || alive) raf = requestAnimationFrame(tick)
+      if (player.playing || alive) timer = setTimeout(next, READ_MS - 8) // the frame itself comes a little later
     }
     const kick = () => {
-      if (!raf) raf = requestAnimationFrame(tick)
+      if (!raf && !timer) next()
     }
     const offs = [player.on('state', kick), player.on('loaded', kick), player.on('mix', kick)]
     kick()
     return () => {
       offs.forEach((off) => off())
+      clearTimeout(timer)
       cancelAnimationFrame(raf)
     }
   }, [count])

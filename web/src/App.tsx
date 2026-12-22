@@ -1,10 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { initController } from '@/app/controller'
 import { useShortcuts } from '@/app/useShortcuts'
 import { Desk } from '@/components/mx/Desk'
-import { ExportDialog } from '@/components/mx/export/ExportDialog'
 import { LibraryPane } from '@/components/mx/LibraryPane'
-import { SettingsDialog } from '@/components/mx/settings/SettingsDialog'
 import { Splitter } from '@/components/mx/Splitter'
 import { Stage } from '@/components/mx/Stage'
 import { Tape } from '@/components/mx/Tape'
@@ -17,6 +15,10 @@ import { useSplitter } from '@/hooks/use-splitter'
 import { useT } from '@/i18n'
 import { cn } from '@/lib/utils'
 import { useUi } from '@/store/ui'
+
+// not needed for the first picture: fetched right after it
+const ExportDialog = lazy(() => import('@/components/mx/export/ExportDialog').then((m) => ({ default: m.ExportDialog })))
+const SettingsDialog = lazy(() => import('@/components/mx/settings/SettingsDialog').then((m) => ({ default: m.SettingsDialog })))
 
 const LIB = { def: 264, min: 190, snap: 120 }
 // the desk starts at its smallest height until the user drags it (then the chosen height is remembered)
@@ -97,8 +99,8 @@ export default function App() {
           </div>
         </div>
       </div>
-      <ExportDialog />
-      <SettingsDialog />
+      <Suspense><ExportDialog /></Suspense>
+      <Suspense><SettingsDialog /></Suspense>
       <Toaster position="bottom-center" />
     </TooltipProvider>
   )

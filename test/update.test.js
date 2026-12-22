@@ -113,7 +113,7 @@ test('the server exposes the update state and the install call only when updates
   let quit = 0;
   const on = await startServer({
     port: 0, token: 't', uiDir: tmp(),
-    updates: { dir, gh: fakeGh(rel('v9.0.0')), detached: () => {}, onInstall: () => quit++, timing: { delay: 10, period: 3_600_000 } },
+    updates: { dir, gh: fakeGh(rel('v9.0.0')), detached: () => {}, onInstall: () => quit++, timing: { delay: 500, period: 3_600_000 } },
   });
   try {
     assert.equal((await get(on, 'update/install', 'POST')).status, 409); // not downloaded yet

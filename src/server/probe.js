@@ -1,7 +1,8 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import fs from 'node:fs/promises';
-import { ffmpegInfo } from './ffmpeg.js';
+import { ffmpegPaths } from './ffmpeg.js';
+import { pathKey } from './paths.js';
 
 const execFileP = promisify(execFile);
 
@@ -21,6 +22,7 @@ export function normalizeProbe(json, filePath = '') {
     .map((s, i) => ({
       index: i,
       codec: s.codec_name,
+      profile: s.profile ?? null,
       channels: s.channels ?? 0,
       lang: s.tags?.language && s.tags.language !== 'und' ? s.tags.language : null,
       title: trackTitle(s.tags),
@@ -39,10 +41,26 @@ export function normalizeProbe(json, filePath = '') {
   };
 }
 
+const MAX_CACHED = 200;
+const cache = new Map(); // path + size + mtime -> promise; opening a clip asks for the same file several times
+
+/** What a media file contains. Runs ffprobe once per version of the file. */
 export async function probe(filePath) {
-  const info = await ffmpegInfo();
+  const st = await fs.stat(filePath);
+  const key = `${pathKey(filePath)}|${st.size}|${st.mtimeMs}`;
+  let hit = cache.get(key);
+  if (!hit) {
+    hit = runProbe(filePath);
+    cache.set(key, hit);
+    hit.catch(() => cache.delete(key));
+    if (cache.size > MAX_CACHED) cache.delete(cache.keys().next().value);
+  }
+  return hit;
+}
+
+async function runProbe(filePath) {
+  const info = ffmpegPaths();
   if (!info.available) throw new Error('ffmpeg-missing');
-  await fs.access(filePath);
   const { stdout } = await execFileP(
     info.ffprobe,
     ['-v', 'error', '-print_format', 'json', '-show_streams', '-show_format', filePath],
