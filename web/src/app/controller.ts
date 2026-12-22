@@ -244,14 +244,23 @@ export async function dropFiles(files: File[]) {
 
 /**
  * Files the desktop app is asked to open (double click, "Open with Mixlane", a second launch). They open one after
- * another: the first fills an empty tab, the rest get their own, however fast they arrive.
+ * another: the first fills an empty tab, the rest get their own, however fast they arrive. The last one starts playing,
+ * as a double click does in any player.
  */
 export function bindNativeFiles() {
   const n = native()
   if (!n?.onOpenFile) return
   let chain: Promise<void> = Promise.resolve()
+  let pending = 0
   n.onOpenFile((path) => {
-    chain = chain.then(() => openPath(path, { newTab: !!activeTab()?.media }))
+    pending++
+    chain = chain.then(async () => {
+      await openPath(path, { newTab: !!activeTab()?.media })
+      pending--
+      const tab = activeTab()
+      // not when more files follow, it failed to open, or the user has moved to another tab meanwhile
+      if (pending === 0 && tab?.path === path && tab.id === loadedTabId) await player.play()
+    })
   })
 }
 
@@ -321,6 +330,7 @@ export async function loadInitial() {
     if (ui().banner?.kind === 'offline') ui().setBanner(null)
     syncFfmpegBanner()
     if (store().tabs.length === 0) store().addTab()
+    bindNativeFiles() // before the library: a clip the app was started with must not wait for the folders to be scanned
     await store().refreshLibrary()
   } catch {
     ui().setBanner({ kind: 'offline' })
@@ -347,7 +357,6 @@ export async function initController() {
     if (store().settings) store().refreshLibrary().catch(() => {})
   })
   await loadInitial()
-  bindNativeFiles()
   void pollUpdate()
 }
 

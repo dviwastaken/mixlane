@@ -4,7 +4,7 @@ import { useStore } from '@/store'
 import { useUi } from '@/store/ui'
 import { setLang } from '@/i18n'
 import type { Clip, Media } from '@/lib/types'
-import { activate, addRoot, bindNativeFiles, closeTab, deleteClip, newEmptyTab, openPath, removeRoot, revealClip, setRating, step } from './controller'
+import { activate, addRoot, bindNativeFiles, closeTab, deleteClip, loadInitial, newEmptyTab, openPath, removeRoot, revealClip, setRating, step } from './controller'
 
 vi.mock('sonner', () => ({ toast: vi.fn() }))
 
@@ -381,6 +381,41 @@ describe('files from the desktop shell', () => {
     open('C:/clips/new.mkv')
     await vi.waitFor(() => expect(tabs()).toHaveLength(2))
     expect(tabs().map((t) => t.name)).toEqual(['old.mkv', 'new.mkv'])
+  })
+
+  it('the opened file starts playing; of several, only the last', async () => {
+    useStore.getState().addTab()
+    const open = install()
+    open('C:/clips/a.mkv')
+    open('C:/clips/b.mkv')
+    await vi.waitFor(() => expect(player.play).toHaveBeenCalled())
+    expect(player.load).toHaveBeenCalledTimes(2)
+    expect(player.play).toHaveBeenCalledTimes(1)
+    expect(tabs().find((t) => t.id === useStore.getState().activeId)?.name).toBe('b.mkv')
+  })
+
+  it('a file that fails to open does not start the clip that was there', async () => {
+    await openPath('C:/clips/old.mkv')
+    const open = install()
+    routes['POST /api/open'] = () => err(400, 'not-a-video')
+    open('C:/clips/bad.mkv')
+    await vi.waitFor(() => expect(toast).toHaveBeenCalled())
+    await new Promise((r) => setTimeout(r))
+    expect(player.play).not.toHaveBeenCalled()
+  })
+
+  it('does not wait for the library scan, and picks up the rating once it is read', async () => {
+    let finish!: (lib: unknown) => void
+    const scan = new Promise((r) => (finish = r))
+    routes['GET /api/library'] = () => ({ ok: true, status: 200, json: () => scan })
+    // like the preload: a file that came before the page was ready is handed over on binding
+    ;(window as unknown as { mixlaneNative: unknown }).mixlaneNative = { onOpenFile: (f: (p: string) => void) => f('C:/clips/a.mkv') }
+    const initial = loadInitial()
+    await vi.waitFor(() => expect(player.play).toHaveBeenCalled())
+    expect(tabs()).toHaveLength(1)
+    finish({ roots: [], clips: [{ path: 'C:/clips/a.mkv', name: 'a.mkv', rating: 7 }] })
+    await initial
+    expect(tabs()[0].rating).toBe(7)
   })
 
   it('a file the server refuses shows the error and the next one still opens', async () => {

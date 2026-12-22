@@ -63,7 +63,16 @@ export const useStore = create<Store>()((set, getState) => ({
 
   refreshLibrary: async () => {
     const lib = await get<Library>('/api/library')
-    set((s) => ({ clips: lib.clips, settings: s.settings && { ...s.settings, roots: lib.roots } }))
+    const ratings = new Map(lib.clips.map((c) => [c.path, c.rating]))
+    set((s) => ({
+      clips: lib.clips,
+      settings: s.settings && { ...s.settings, roots: lib.roots },
+      // a clip opened before the library was read has no rating yet
+      tabs: s.tabs.map((t) => {
+        const rating = t.path ? ratings.get(t.path) : undefined
+        return rating === undefined || rating === t.rating ? t : { ...t, rating }
+      }),
+    }))
   },
 
   setView: (patch) => set((s) => ({ view: { ...s.view, ...patch } })),

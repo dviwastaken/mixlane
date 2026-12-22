@@ -11,9 +11,14 @@ if (!gotLock) app.quit();
 
 let server;
 let win;
-const launchFiles = filesFromArgv(process.argv.slice(1));
+let loaded = false; // the page (and its preload) can receive files
+const waiting = []; // files asked for before that: a message sent to a page that is still loading is lost
 
-const send = (files) => files.forEach((f) => win?.webContents.send('open-file', f));
+function send(files) {
+  if (loaded && win) files.forEach((f) => win.webContents.send('open-file', f));
+  else waiting.push(...files);
+}
+send(filesFromArgv(process.argv.slice(1)));
 
 async function createWindow() {
   // a packaged app looks for a newer release; `npm run desktop` does not
@@ -35,16 +40,17 @@ async function createWindow() {
   win.webContents.on('will-navigate', (e, url) => {
     if (!url.startsWith(server.url)) e.preventDefault();
   });
+  win.on('closed', () => { win = null; });
   await win.loadURL(server.url);
-  send(launchFiles); // the preload keeps them until the page asks
+  loaded = true;
+  send(waiting.splice(0)); // the preload keeps them until the page asks
 }
 
 app.whenReady().then(() => gotLock && createWindow());
 // A second launch (another "Open with Mixlane") hands its files to the window that is already open.
 app.on('second-instance', (_e, argv, cwd) => {
-  if (!win) return;
-  if (win.isMinimized()) win.restore();
-  win.focus();
+  if (win?.isMinimized()) win.restore();
+  win?.focus();
   send(filesFromArgv(argv.slice(1), cwd));
 });
 app.on('window-all-closed', async () => {

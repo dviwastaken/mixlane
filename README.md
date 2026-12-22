@@ -17,7 +17,7 @@ each with its own volume, then export a mixed copy that fits a size limit.
     muted tracks skipped, result copied to the clipboard as a file
 - **Open from Explorer** (installed app): a desktop shortcut, and *Open with Mixlane* on the right-click menu of video
   files (mp4, m4v, mkv, avi, wmv, mov, webm, mpg, mpeg, ts, m2ts). It does not change your default player. Opening a
-  second file while Mixlane is running adds a tab to the open window. On Windows 11 the entry is under *Show more options*.
+  file starts playing it; a second file while Mixlane is running adds a tab to the open window. On Windows 11 the entry is under *Show more options*.
 - **Playback fix**: a codec the browser cannot decode (HEVC/AV1) gets a 720p H.264 preview in one click.
 - **Shortcuts** you can rebind (12 actions), mouse-wheel steps on sliders, English and Turkish.
 
